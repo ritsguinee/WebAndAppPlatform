@@ -1,6 +1,6 @@
-import { useRef, useState, useEffect } from "react";
-import { Printer, Download, X, Send, CheckCircle2, AlertTriangle } from "lucide-react";
-import { NotificationButtons } from "./NotificationButtons";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Printer, Download, X, Mail, MessageCircle, Share2, AlertTriangle } from "lucide-react";
+import { NoticeContext } from "../utils/fiscal";
 import watermarkImg from "@/imports/images.jpg";
 import logoImg from "@/imports/images__1_.jpg";
 
@@ -60,21 +60,44 @@ const TAUX_CFU: Record<string, number> = {
   A: 0.12, B: 0.10, C: 0.08, D: 0.06,
 };
 
+const htmlText = (s: string) => s.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const safeImage = (value?: string) => value && /^data:image\/(?:png|jpeg);base64,[a-z\d+/=]+$/i.test(value) ? value : undefined;
+
 export function AvisImpositionEnhanced({
   contribuable,
   onClose,
-  notificationSettings,
-  onNotificationSent,
 }: AvisImpositionProps) {
   const avisRef = useRef<HTMLDivElement>(null);
-  const anneeExercice = new Date().getFullYear();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    dialog?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); }
+      if (e.key !== "Tab" || !dialog) return;
+      const items = [...dialog.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]")].filter(el => el.getClientRects().length);
+      const first = items[0], last = items[items.length - 1];
+      if (!first || !last) { e.preventDefault(); return; }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    dialog?.addEventListener("keydown", onKey);
+    return () => { dialog?.removeEventListener("keydown", onKey); previous?.focus(); };
+  }, []);
+  const identity = useContext(NoticeContext);
+  const { commune, officer, year: anneeExercice } = identity;
+  const signature = safeImage(identity.signature);
+  const stamp = safeImage(identity.stamp);
   const dateEmission = now();
   const numAvis = `AVIS-${anneeExercice}-${contribuable.id.split("-").pop()?.padStart(4, "0")}`;
   const dateEcheance = new Date(new Date().setMonth(new Date().getMonth() + 2))
     .toLocaleDateString("fr-FR");
-  const [autoSent, setAutoSent] = useState(false);
-  const [sendState, setSendState] = useState<"idle" | "sending" | "done">("idle");
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [prepared, setPrepared] = useState<{ file: File; channel: "email" | "whatsapp" | "both" } | null>(null);
+  const [shareMessage, setShareMessage] = useState("");
 
   // Calcul des taxes basé sur la catégorie du contribuable
   const tauxCFU = TAUX_CFU[contribuable.categorie] ?? 0.08;
@@ -91,7 +114,7 @@ export function AvisImpositionEnhanced({
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html><head>
       <meta charset="utf-8"/>
-      <title>Avis d'imposition ${numAvis}</title>
+      <title>Avis d'imposition ${htmlText(numAvis)}</title>
       <style>
         @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -138,41 +161,42 @@ export function AvisImpositionEnhanced({
           <img src="${logoImg}" alt="Blason" style="width:70px;height:70px;object-fit:contain;margin-bottom:6px;" />
           <h1>RÉPUBLIQUE DE GUINÉE</h1>
           <p style="margin:4px 0">Travail &bull; Justice &bull; Solidarité</p>
-          <h2>COMMUNE URBAINE DE MAMOU</h2>
-          <p>Préfecture de Mamou &mdash; Service des Impôts et Taxes Locales</p>
-          <p style="margin-top:4px">SNRR-Mamou &mdash; Système Numérique de Recensement et de Recouvrement</p>
+          <h2>${htmlText(commune.toUpperCase())}</h2>
+          <p>Service des Impôts et Taxes Locales</p>
+          <p style="margin-top:4px">SNRR &mdash; Système Numérique de Recensement et de Recouvrement</p>
         </div>
         <div class="title">
           <h3>AVIS D'IMPOSITION</h3>
-          <p>Exercice fiscal ${anneeExercice}</p>
-          <p class="num">N° ${numAvis}</p>
+          <p>Exercice fiscal ${htmlText(anneeExercice)}</p>
+          <p class="num">N° ${htmlText(numAvis)}</p>
+          <p>Calcul indicatif — à valider selon le barème officiel en vigueur.</p>
         </div>
         <section>
           <h4>Informations du Contribuable</h4>
           <div class="grid2">
-            <div><div class="label">Nom et Prénoms</div><div class="val">${contribuable.prenom} ${contribuable.nom}</div></div>
-            <div><div class="label">N° Identifiant Fiscal</div><div class="val" style="color:#1B3A6B;font-family:monospace">${contribuable.id}</div></div>
-            <div><div class="label">Téléphone</div><div class="val">${contribuable.telephone}</div></div>
-            <div><div class="label">N° Identification Nationale</div><div class="val">${contribuable.nin || "—"}</div></div>
-            <div><div class="label">Adresse</div><div class="val">${contribuable.quartier}, Secteur ${contribuable.secteur}</div></div>
-            <div><div class="label">Email</div><div class="val">${contribuable.email || "—"}</div></div>
+            <div><div class="label">Nom et Prénoms</div><div class="val">${htmlText(`${contribuable.prenom} ${contribuable.nom}`)}</div></div>
+            <div><div class="label">N° Identifiant Fiscal</div><div class="val" style="color:#1B3A6B;font-family:monospace">${htmlText(contribuable.id)}</div></div>
+            <div><div class="label">Téléphone</div><div class="val">${htmlText(contribuable.telephone)}</div></div>
+            <div><div class="label">N° Identification Nationale</div><div class="val">${htmlText(contribuable.nin || "—")}</div></div>
+            <div><div class="label">Adresse</div><div class="val">${htmlText([contribuable.district || contribuable.quartier, contribuable.secteur].filter(Boolean).join(" · "))}</div></div>
+            <div><div class="label">Email</div><div class="val">${htmlText(contribuable.email || "—")}</div></div>
           </div>
         </section>
         <section>
           <h4>Bien Imposable</h4>
           <div class="grid2">
-            <div><div class="label">Type de bien</div><div class="val">${contribuable.type}</div></div>
-            <div><div class="label">Usage</div><div class="val">${contribuable.usage}</div></div>
+            <div><div class="label">Type de bien</div><div class="val">${htmlText(contribuable.type)}</div></div>
+            <div><div class="label">Usage</div><div class="val">${htmlText(contribuable.usage)}</div></div>
             <div><div class="label">Surface</div><div class="val">${contribuable.surface} m²</div></div>
-            <div><div class="label">Catégorie fiscale</div><div class="val">${contribuable.categorie} (taux ${(tauxCFU * 100).toFixed(0)}%)</div></div>
+            <div><div class="label">Catégorie fiscale</div><div class="val">${htmlText(contribuable.categorie)} (taux ${(tauxCFU * 100).toFixed(0)}%)</div></div>
             <div><div class="label">Valeur locative annuelle</div><div class="val">${contribuable.valeur.toLocaleString("fr-FR")} GNF</div></div>
-            <div><div class="label">Coordonnées GPS</div><div class="val" style="font-size:8pt;font-family:monospace">${contribuable.coordGps || "—"}</div></div>
+            <div><div class="label">Coordonnées GPS</div><div class="val" style="font-size:8pt;font-family:monospace">${htmlText(contribuable.coordGps || "—")}</div></div>
           </div>
         </section>
         <section>
           <h4>Détail des Taxes et Montants</h4>
           <table>
-            <tr><td>Contribution Foncière Unique (CFU) — Cat. ${contribuable.categorie} — Taux ${(tauxCFU * 100).toFixed(0)}%</td><td style="text-align:right;font-weight:600;font-family:monospace">${montantCFU.toLocaleString("fr-FR")} GNF</td></tr>
+            <tr><td>Contribution Foncière Unique (CFU) — Cat. ${htmlText(contribuable.categorie)} — Taux ${(tauxCFU * 100).toFixed(0)}%</td><td style="text-align:right;font-weight:600;font-family:monospace">${montantCFU.toLocaleString("fr-FR")} GNF</td></tr>
             ${contribuable.type === "Commercial" ? `<tr><td>Taxe de Patente (activité commerciale)</td><td style="text-align:right;font-weight:600;font-family:monospace">${taxePatente.toLocaleString("fr-FR")} GNF</td></tr><tr><td>Taxe d'Enseigne</td><td style="text-align:right;font-weight:600;font-family:monospace">${taxeEnseigne.toLocaleString("fr-FR")} GNF</td></tr>` : ""}
             ${penalite > 0 ? `<tr><td style="color:#CE1126">Pénalité de retard (10%)</td><td style="text-align:right;font-weight:600;font-family:monospace;color:#CE1126">${penalite.toLocaleString("fr-FR")} GNF</td></tr>` : ""}
             <tr class="total-row"><td><strong>MONTANT TOTAL À PAYER</strong></td><td style="text-align:right"><strong>${totalFinal.toLocaleString("fr-FR")} GNF</strong></td></tr>
@@ -186,16 +210,19 @@ export function AvisImpositionEnhanced({
           <ul style="margin-left:4mm;margin-top:2mm;font-family:monospace;font-size:8pt">
             <li>&#128242; Orange Money / MTN Money</li>
             <li>&#9654; QR Code fiscal</li>
-            <li>&#128176; Espèces — Guichet de la Recette Communale de Mamou</li>
+            <li>&#128176; Espèces — Guichet de la recette communale</li>
           </ul>
         </div>
         <div class="sig-row">
-          <div class="sig-box"><div class="sig-line">Le Contribuable<br/>${contribuable.prenom} ${contribuable.nom}</div></div>
-          <div class="sig-box"><div class="sig-line">Le Receveur Municipal<br/>Commune Urbaine de Mamou</div></div>
+          <div class="sig-box"><div class="sig-line">Le Contribuable<br/>${htmlText(`${contribuable.prenom} ${contribuable.nom}`)}</div></div>
+          <div class="sig-box">
+            ${[signature, stamp].filter(Boolean).map(src => `<img alt="" src="${src}" style="width:27mm;height:16mm;object-fit:contain" />`).join("")}
+            <div class="sig-line">Le Receveur Municipal<br/>${htmlText(officer ?? "Receveur non renseigné")}<br/>${htmlText(commune)}</div>
+          </div>
         </div>
         <div class="footer">
-          <p>Document officiel généré par SNRR-Mamou — N° ${numAvis} — ${dateEmission}</p>
-          <p style="margin-top:2mm">Pour toute réclamation : Service des Impôts Locaux — Commune de Mamou — Tél : +224 621 00 00 00</p>
+          <p>Document généré par SNRR — N° ${htmlText(numAvis)} — ${dateEmission}</p>
+          <p style="margin-top:2mm">Pour toute réclamation : Service des Impôts Locaux — ${htmlText(commune)}</p>
         </div>
       </div>
     </body></html>`);
@@ -204,9 +231,7 @@ export function AvisImpositionEnhanced({
     setTimeout(() => { w.print(); }, 400);
   };
 
-  const handleDownloadPDF = async () => {
-    setPdfLoading(true);
-    try {
+  const makePDF = async () => {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const W = 210; const M = 18; const CW = W - M * 2;
@@ -230,9 +255,9 @@ export function AvisImpositionEnhanced({
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120, 120, 120);
       doc.text("Travail · Justice · Solidarité", W / 2, y, { align: "center" }); y += 5;
       doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(184, 134, 11);
-      doc.text("COMMUNE URBAINE DE MAMOU", W / 2, y, { align: "center" }); y += 5;
+      doc.text(commune.toUpperCase(), W / 2, y, { align: "center", maxWidth: CW }); y += 5;
       doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(120, 120, 120);
-      doc.text("Préfecture de Mamou · Service des Impôts et Taxes Locales · SNRR-Mamou", W / 2, y, { align: "center" }); y += 6;
+      doc.text("Service des Impôts et Taxes Locales · SNRR", W / 2, y, { align: "center" }); y += 6;
       doc.setDrawColor(184, 134, 11); doc.setLineWidth(0.5); doc.line(M, y, M + CW, y); y += 7;
 
       // Titre
@@ -333,98 +358,65 @@ export function AvisImpositionEnhanced({
       y += 15;
 
       // Signatures
+      if (y + (signature || stamp ? 44 : 26) > 287) { doc.addPage(); y = 20; }
+      if (signature || stamp) {
+        [signature, stamp].forEach((image, index) => {
+          if (!image) return;
+          const { width, height } = doc.getImageProperties(image);
+          const scale = Math.min(28 / width, 15 / height);
+          doc.addImage(image, image.startsWith("data:image/png") ? "PNG" : "JPEG", M + CW / 2 + 14 + index * 32, y, width * scale, height * scale);
+        });
+        y += 17;
+      }
       doc.setDrawColor(180, 180, 180); doc.setLineWidth(0.3);
       doc.line(M, y, M + CW / 2 - 10, y);
       doc.line(M + CW / 2 + 10, y, M + CW, y);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(120, 120, 120);
       doc.text(`Le Contribuable — ${contribuable.prenom} ${contribuable.nom}`, M + (CW / 4), y + 4, { align: "center" });
-      doc.text("Le Receveur Municipal — Commune de Mamou", M + (3 * CW / 4), y + 4, { align: "center" });
+      doc.text(["Le Receveur Municipal", officer ?? "Receveur non renseigné", commune], M + (3 * CW / 4), y + 4, { align: "center", maxWidth: CW / 2 - 12 });
       y += 14;
 
       // Pied de page
       doc.setDrawColor(220, 220, 220); doc.line(M, y, M + CW, y); y += 4;
       doc.setFont("helvetica", "italic"); doc.setFontSize(6.5); doc.setTextColor(160, 160, 160);
-      doc.text(`Document officiel — SNRR-Mamou · N° ${numAvis} · ${dateEmission}`, W / 2, y, { align: "center" }); y += 4;
-      doc.text("Pour toute réclamation : Service des Impôts Locaux — Commune de Mamou — Tél : +224 621 00 00 00", W / 2, y, { align: "center" });
+      doc.text(`Document généré par SNRR · N° ${numAvis} · ${dateEmission}`, W / 2, y, { align: "center" }); y += 4;
+      doc.text(`Réclamations : Service des Impôts Locaux — ${commune}`, W / 2, y, { align: "center", maxWidth: CW });
+      doc.text("Calcul indicatif — à valider selon le barème officiel en vigueur.", W / 2, y + 4, { align: "center" });
+      return new File([doc.output("blob")], `Avis_${numAvis.replace(/[^\w-]/g, "_")}.pdf`, { type: "application/pdf" });
+  };
 
-      doc.save(`Avis_Imposition_${numAvis}_${contribuable.nom}_${contribuable.prenom}.pdf`);
-    } catch (e) {
-      console.error(e);
-      // Fallback: ouvrir la fenêtre d'impression
-      handlePrint();
+  const savePDF = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url; link.download = file.name; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const preparePDF = async (channel?: "email" | "whatsapp" | "both") => {
+    setPdfLoading(true); setShareMessage("");
+    try {
+      const file = await makePDF();
+      if (channel) setPrepared({ file, channel }); else savePDF(file);
+    } catch {
+      setShareMessage("Le PDF n’a pas pu être généré. Vérifiez les images du cachet et de la signature, ou utilisez Imprimer.");
     } finally {
       setPdfLoading(false);
     }
   };
-
-  const handleEmail = async (email: string) => {
-    setSendState("sending");
-    if (onNotificationSent) {
-      onNotificationSent({
-        id: `NOTIF-${Date.now()}`,
-        type: "email",
-        destinataire: email,
-        contribuable: `${contribuable.prenom} ${contribuable.nom}`,
-        sujet: `Avis d'imposition ${numAvis}`,
-        statut: "envoyé",
-        date: now(),
-      });
-    }
-    const subject = encodeURIComponent(`Avis d'imposition ${numAvis} — ${contribuable.prenom} ${contribuable.nom}`);
-    const body = encodeURIComponent(
-      `Bonjour ${contribuable.prenom} ${contribuable.nom},\n\n` +
-      `Veuillez trouver ci-joint votre avis d'imposition n°${numAvis} pour l'exercice ${anneeExercice}.\n\n` +
-      `Montant total dû : ${totalFinal.toLocaleString("fr-FR")} GNF\n` +
-      `Date d'échéance : ${dateEcheance}\n\n` +
-      `Cordialement,\nLe Service des Impôts Locaux\nCommune de Mamou`
-    );
-    window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
-    setTimeout(() => setSendState("done"), 1500);
-  };
-
-  const handleWhatsApp = async (phone: string) => {
-    setSendState("sending");
-    if (onNotificationSent) {
-      onNotificationSent({
-        id: `NOTIF-${Date.now()}`,
-        type: "whatsapp",
-        destinataire: phone,
-        contribuable: `${contribuable.prenom} ${contribuable.nom}`,
-        sujet: `Avis d'imposition ${numAvis}`,
-        statut: "envoyé",
-        date: now(),
-      });
-    }
-    const msg =
-      `🏛️ *COMMUNE DE MAMOU — AVIS D'IMPOSITION*\n\n` +
-      `📋 N° ${numAvis} — Exercice ${anneeExercice}\n` +
-      `👤 ${contribuable.prenom} ${contribuable.nom}\n` +
-      `📍 ${contribuable.quartier}, Secteur ${contribuable.secteur}\n\n` +
-      `💰 *Montant total dû : ${totalFinal.toLocaleString("fr-FR")} GNF*\n` +
-      `📅 Échéance : ${dateEcheance}\n\n` +
-      `Merci de procéder au paiement avant la date limite.\n` +
-      `📞 Infos : Service des Impôts — Commune de Mamou`;
-    window.open(`https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "_blank");
-    setTimeout(() => setSendState("done"), 1500);
-  };
-
-  useEffect(() => {
-    if (notificationSettings?.autoSendAvis && !autoSent) {
-      const t = setTimeout(async () => {
-        if (notificationSettings.emailEnabled && contribuable.email) await handleEmail(contribuable.email);
-        if (notificationSettings.whatsappEnabled && contribuable.telephone) await handleWhatsApp(contribuable.telephone);
-        setAutoSent(true);
-      }, 1200);
-      return () => clearTimeout(t);
-    }
-  }, [notificationSettings, autoSent]);
+  const phoneDigits = contribuable.telephone.replace(/\D/g, "");
+  const phone = phoneDigits.length === 9 ? `224${phoneDigits}` : phoneDigits.replace(/^00/, "");
+  const email = contribuable.email?.trim() ?? "";
+  const canEmail = /^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(email);
+  const canWhatsApp = /^[1-9]\d{7,14}$/.test(phone);
+  const subject = encodeURIComponent(`Avis d’imposition ${numAvis}`);
+  const message = encodeURIComponent(`Bonjour, voici votre avis d’imposition n° ${numAvis} pour l’exercice ${anneeExercice}.`);
+  const shareLinkClass = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-white/40 px-2 text-white focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50";
 
   return (
     /* ── Modal overlay plein écran ── */
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/70 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Avis d’imposition" className="fixed inset-0 z-50 flex flex-col bg-black/70 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
 
       {/* ── Barre d'action flottante ── */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-3 bg-[#0E1F3D] border-b border-white/10 shadow-xl print:hidden">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-3 sm:px-6 py-3 bg-[#0E1F3D] border-b border-white/10 shadow-xl print:hidden">
         <div className="flex items-center gap-3">
           <div className="flex gap-0.5">
             <div className="w-2 h-6 bg-[#CE1126] rounded-sm" />
@@ -435,43 +427,24 @@ export function AvisImpositionEnhanced({
             <p className="text-white text-sm font-semibold" style={{ fontFamily: "'Crimson Pro', serif" }}>
               Avis d'Imposition — N° {numAvis}
             </p>
-            <p className="text-white/40 text-[10px] font-mono">{contribuable.prenom} {contribuable.nom} · Exercice {anneeExercice}</p>
+            <p className="text-white text-sm font-mono">{contribuable.prenom} {contribuable.nom} · Exercice {anneeExercice}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Envoi auto confirmé */}
-          {notificationSettings?.autoSendAvis && autoSent && (
-            <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-400 border border-emerald-500/30 px-2 py-1 rounded-sm bg-emerald-500/10">
-              <CheckCircle2 size={10} /> Envoyé auto.
-            </span>
-          )}
-          {sendState === "done" && (
-            <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-400 border border-emerald-500/30 px-2 py-1 rounded-sm bg-emerald-500/10">
-              <CheckCircle2 size={10} /> Notification envoyée
-            </span>
-          )}
-
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={handlePrint}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono border border-white/20 text-white rounded-sm hover:bg-white/10 transition-colors">
             <Printer size={12} /> Imprimer
           </button>
-          <button onClick={handleDownloadPDF} disabled={pdfLoading}
+          <button onClick={() => void preparePDF()} disabled={pdfLoading}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono bg-[#B8860B] text-white rounded-sm hover:opacity-90 transition-opacity disabled:opacity-60">
             <Download size={12} /> {pdfLoading ? "PDF…" : "Télécharger PDF"}
           </button>
 
-          {/* Notifications */}
           <div className="border-l border-white/10 pl-2 flex items-center gap-2">
-            <span className="text-[10px] font-mono text-white/40 hidden lg:block">Envoyer :</span>
-            <NotificationButtons
-              email={contribuable.email}
-              telephone={contribuable.telephone}
-              onSendEmail={handleEmail}
-              onSendWhatsApp={handleWhatsApp}
-              contribuableName={`${contribuable.prenom} ${contribuable.nom}`}
-              avisReference={numAvis}
-            />
+            <button type="button" aria-label="Préparer le PDF pour e-mail" title={canEmail ? "E-mail" : "Adresse e-mail indisponible"} className={shareLinkClass} disabled={!canEmail || pdfLoading} onClick={() => void preparePDF("email")}><Mail size={18} /></button>
+            <button type="button" aria-label="Préparer le PDF pour WhatsApp" title={canWhatsApp ? "WhatsApp" : "Numéro WhatsApp indisponible"} className={shareLinkClass} disabled={!canWhatsApp || pdfLoading} onClick={() => void preparePDF("whatsapp")}><MessageCircle size={18} /></button>
+            <button type="button" aria-label="Préparer le PDF pour e-mail et WhatsApp" title="E-mail et WhatsApp" className={shareLinkClass} disabled={!canEmail || !canWhatsApp || pdfLoading} onClick={() => void preparePDF("both")}><Mail size={15} /><MessageCircle size={15} /></button>
           </div>
 
           <button onClick={onClose}
@@ -480,6 +453,20 @@ export function AvisImpositionEnhanced({
           </button>
         </div>
       </div>
+
+      {prepared && <div className="shrink-0 space-y-2 bg-[#0E1F3D] px-3 py-2 text-sm text-white sm:px-6">
+        <p role="status">PDF prêt. Partagez-le via votre appareil ou téléchargez-le, puis joignez-le dans la messagerie. Aucun envoi automatique.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" title="Télécharger la pièce jointe" aria-label="Télécharger la pièce jointe" className={shareLinkClass} onClick={() => savePDF(prepared.file)}><Download size={18} /></button>
+          {navigator.canShare?.({ files: [prepared.file] }) && <button type="button" title="Partager le PDF via cet appareil" aria-label="Partager le PDF via cet appareil" className={shareLinkClass} onClick={async () => {
+            try { await navigator.share({ files: [prepared.file] }); }
+            catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareMessage("Partage indisponible. Téléchargez le PDF pour le joindre manuellement."); }
+          }}><Share2 size={18} /></button>}
+          {prepared.channel !== "whatsapp" && <a title="Ouvrir la messagerie e-mail" aria-label="Ouvrir la messagerie e-mail" className={shareLinkClass} href={`mailto:${encodeURIComponent(email)}?subject=${subject}&body=${message}`}><Mail size={18} /></a>}
+          {prepared.channel !== "email" && <a title="Ouvrir la conversation WhatsApp" aria-label="Ouvrir la conversation WhatsApp" className={shareLinkClass} href={`https://wa.me/${phone}?text=${message}`} target="_blank" rel="noreferrer"><MessageCircle size={18} /></a>}
+        </div>
+      </div>}
+      {shareMessage && <p role="alert" className="shrink-0 bg-[#0E1F3D] px-4 py-2 text-sm text-white">{shareMessage}</p>}
 
       {/* ── Zone de défilement du document ── */}
       <div className="flex-1 overflow-y-auto py-8 px-4 flex justify-center">
@@ -511,15 +498,16 @@ export function AvisImpositionEnhanced({
               </div>
               <h1 className="text-2xl font-bold text-[#1B3A6B] tracking-wide">RÉPUBLIQUE DE GUINÉE</h1>
               <p className="text-xs font-mono text-gray-500 mt-1">Travail · Justice · Solidarité</p>
-              <h2 className="text-xl font-bold text-[#B8860B] mt-3">COMMUNE URBAINE DE MAMOU</h2>
-              <p className="text-xs font-mono text-gray-500 mt-1">Préfecture de Mamou · Service des Impôts et Taxes Locales</p>
-              <p className="text-[10px] font-mono text-gray-400 mt-0.5">SNRR-Mamou — Système Numérique de Recensement et de Recouvrement</p>
+              <h2 className="text-xl font-bold text-[#795600] mt-3 uppercase">{commune}</h2>
+              <p className="text-sm font-mono text-gray-700 mt-1">Service des Impôts et Taxes Locales</p>
+              <p className="text-sm font-mono text-gray-700 mt-0.5">SNRR — Système Numérique de Recensement et de Recouvrement</p>
             </div>
 
             {/* Titre */}
             <div className="text-center py-4 border-b border-gray-200">
               <h3 className="text-3xl font-bold text-[#1B3A6B] tracking-[0.12em]">AVIS D'IMPOSITION</h3>
               <p className="text-sm font-mono text-gray-500 mt-2">Exercice fiscal {anneeExercice}</p>
+              <p className="text-sm text-gray-700 mt-1">Calcul indicatif — à valider selon le barème officiel en vigueur.</p>
               <p className="text-sm font-mono text-[#B8860B] font-bold mt-1">N° {numAvis}</p>
               <p className="text-xs font-mono text-gray-400 mt-1">Émis le : {dateEmission}</p>
             </div>
@@ -668,9 +656,14 @@ export function AvisImpositionEnhanced({
                 </div>
               </div>
               <div className="text-center">
+                <div className="flex flex-wrap justify-center gap-1">
+                  {signature && <img className="h-14 max-w-full object-contain" src={signature} alt="Signature du receveur municipal" />}
+                  {stamp && <img className="h-14 max-w-full object-contain" src={stamp} alt="Cachet de la commune" />}
+                </div>
                 <div className="border-t border-gray-300 pt-3">
                   <p className="text-xs font-mono text-gray-400">Le Receveur Municipal</p>
-                  <p className="text-sm font-semibold text-gray-700 mt-1">Commune Urbaine de Mamou</p>
+                  <p className="text-sm font-semibold text-gray-700 mt-1">{officer ?? "Receveur non renseigné"}</p>
+                  <p className="text-sm text-gray-700">{commune}</p>
                 </div>
               </div>
             </div>
@@ -685,10 +678,10 @@ export function AvisImpositionEnhanced({
                 </div>
               </div>
               <p className="text-[10px] font-mono text-gray-400 italic">
-                Document officiel généré par SNRR-Mamou · N° {numAvis} · {dateEmission}
+                Document généré par SNRR · N° {numAvis} · {dateEmission}
               </p>
               <p className="text-[10px] font-mono text-gray-400 mt-1">
-                Pour toute réclamation : Service des Impôts Locaux — Commune de Mamou — Tél : +224 621 00 00 00
+                Pour toute réclamation : Service des Impôts Locaux — {commune}
               </p>
             </div>
           </div>

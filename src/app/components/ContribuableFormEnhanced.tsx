@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useId, useState, useEffect, useRef, useMemo } from "react";
+import { cleLocale, lireLocalites, localitesCommune, LOCALITES_KEY, type Localite } from "../utils/localites";
 import {
   ChevronRight, ChevronLeft, Save, MapPin, User, Home, Calculator,
   CheckCircle2, Camera, Upload, X, Navigation, Loader2, Video, VideoOff, AlertTriangle,
@@ -166,15 +167,48 @@ const PERIODES = [
 const inputCls = "w-full px-3 py-2 text-sm bg-input-background border border-border rounded-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary text-foreground";
 const selectCls = "w-full px-3 py-2 text-sm bg-input-background border border-border rounded-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary text-foreground";
 
-function Field({ label, required, children, hint }: { label: string; required?: boolean; children: React.ReactNode; hint?: string }) {
+function Field({ label, required, children, hint, htmlFor }: { label: string; required?: boolean; children: React.ReactNode; hint?: string; htmlFor?: string }) {
   return (
     <div>
-      <label className="block text-xs font-mono uppercase tracking-widest text-muted-foreground mb-1.5">
+      <label htmlFor={htmlFor} className="block text-xs font-mono uppercase tracking-widest text-muted-foreground mb-1.5">
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
       {children}
       {hint && <p className="text-[10px] font-mono text-muted-foreground mt-1 italic">{hint}</p>}
     </div>
+  );
+}
+
+function LocationChoice({ label, value, options, onChange, required }: {
+  label: string; value: string; options: string[]; onChange: (value: string) => void; required?: boolean;
+}) {
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [manual, setManual] = useState(false);
+  const custom = manual || (!!value && !options.includes(value));
+  const showInput = custom || !options.length;
+  const manualOption = "__saisie_manuelle__";
+  const controlCls = "min-h-11";
+  return (
+    <Field htmlFor={showInput ? `${id}-manual` : id} label={label} required={required}>
+      {options.length > 0 && (
+        <select id={id} aria-label={showInput ? `${label} — liste` : undefined} aria-required={required && !showInput}
+          className={`${selectCls} ${controlCls}`} value={custom ? manualOption : value} onChange={e => {
+            const next = e.target.value;
+            setManual(next === manualOption);
+            onChange(next === manualOption ? "" : next);
+            if (next === manualOption) requestAnimationFrame(() => inputRef.current?.focus());
+          }}>
+          <option value="">{required ? "Sélectionner…" : "Non renseigné"}</option>
+          {options.map(option => <option key={option} value={option}>{option}</option>)}
+          <option value={manualOption}>Autre — saisie manuelle</option>
+        </select>
+      )}
+      {showInput && (
+        <input ref={inputRef} id={`${id}-manual`} aria-required={required} className={`${inputCls} ${controlCls} ${options.length ? "mt-2" : ""}`}
+          value={value} onChange={e => onChange(e.target.value)} placeholder="Saisir le nom local" />
+      )}
+    </Field>
   );
 }
 
@@ -193,23 +227,39 @@ export function ContribuableFormEnhanced({
   onClose: () => void;
   communeConfig?: CommuneConfig;
 }) {
+  const locationId = useId();
+  const [catalogue, setCatalogue] = useState<Localite[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(LOCALITES_KEY) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((r): r is Localite =>
+        !!r && typeof r.commune === "string" && typeof r.district === "string" && typeof r.secteur === "string") : [];
+    } catch { return []; }
+  });
+  const [importMessage, setImportMessage] = useState("");
+  const [importing, setImporting] = useState(false);
   const COMMUNES = useMemo<Commune[]>(() => {
     if (!communeConfig) return COMMUNES_MAMOU;
-    return communeConfig.communes;
+    const communes = new Map(communeConfig.communes.map(c => {
+      const nom = c.nom.replace(/^Préfecture de /i, "Commune Urbaine de ");
+      return [nom, { ...c, nom }] as const;
+    }));
+    for (const sp of communeConfig.sousPrefectures) {
+      if (/\(CU\)$/i.test(sp) || sp === "Mamou-Centre") continue;
+      const nom = `Sous-Préfecture de ${sp}`;
+      if (!communes.has(nom)) {
+        const knownMamou = communeConfig.code === "MOU" && COMMUNES_MAMOU.find(c => c.nom === nom);
+        communes.set(nom, { nom, districts: knownMamou ? knownMamou.districts : [] });
+      }
+    }
+    return [...communes.values()];
   }, [communeConfig]);
 
   const communeCode = communeConfig?.code ?? "MOU";
-  const defaultCommune = COMMUNES[0]?.nom ?? "Commune Urbaine de Mamou";
-  const defaultDistrict = COMMUNES[0]?.districts[0]?.nom ?? "Centre-ville";
-  const defaultSecteur = COMMUNES[0]?.districts[0]?.secteurs[0] ?? "Secteur 1 — Marché Central";
+  const defaultCommune = COMMUNES[0]?.nom ?? "";
 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<Partial<Contribuable>>({
     nom: "", prenom: "", telephone: "", email: "", nin: "",
-    commune: defaultCommune,
-    district: defaultDistrict,
-    quartier: defaultDistrict,
-    secteur: defaultSecteur,
     adresseContribuable: "", localisationActivite: "", coordGps: "",
     type: "Résidentiel", usage: "Habitation principale",
     surface: 0, categorie: "B",
@@ -220,6 +270,10 @@ export function ContribuableFormEnhanced({
     statut: "En attente", date: new Date().toISOString().slice(0, 10),
     pourcentageEtat: 15, pourcentageAgent: 5, pourcentageCommune: 80,
     ...initial,
+    commune: initial?.commune || defaultCommune,
+    district: initial?.district || initial?.quartier || "",
+    quartier: initial?.district || initial?.quartier || "",
+    secteur: initial?.secteur ?? "",
   });
 
   // Camera states (partagé entre contribuable et bâtiment via cameraTarget)
@@ -243,17 +297,36 @@ export function ContribuableFormEnhanced({
 
   const setF = (k: keyof Contribuable, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
-  const communeObj = COMMUNES.find(c => c.nom === form.commune) ?? COMMUNES[0];
-  const districtObj = communeObj.districts.find(d => d.nom === form.district) ?? communeObj.districts[0];
+  const districts = useMemo(() => localitesCommune(form.commune ?? "", catalogue), [form.commune, catalogue]);
+  const secteurs = districts.find(d => cleLocale(d.nom) === cleLocale(form.district ?? ""))?.secteurs ?? [];
+  const communeOptions = [...new Set([...COMMUNES.map(c => c.nom), ...(initial?.commune ? [initial.commune] : [])])];
+
+  const importerLocalites = async (file: File) => {
+    setImporting(true);
+    setImportMessage("");
+    try {
+      if (file.size > 5_000_000) throw new Error("Le fichier doit faire moins de 5 Mo.");
+      const xlsx = await import("xlsx");
+      const workbook = /\.csv$/i.test(file.name)
+        ? xlsx.read((await file.text()).replace(/^\uFEFF/, ""), { type: "string", raw: true })
+        : xlsx.read(await file.arrayBuffer(), { type: "array" });
+      const rows = xlsx.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
+      const imported = lireLocalites(rows);
+      const communesImportees = new Set(imported.map(row => cleLocale(row.commune)));
+      const next = [...catalogue.filter(row => !communesImportees.has(cleLocale(row.commune))), ...imported];
+      localStorage.setItem(LOCALITES_KEY, JSON.stringify(next));
+      setCatalogue(next);
+      setImportMessage(`${imported.length} lignes importées pour ${communesImportees.size} commune(s).`);
+    } catch (error) {
+      setImportMessage(error instanceof Error ? error.message : "Impossible d’importer ce registre.");
+    } finally { setImporting(false); }
+  };
 
   const handleCommuneChange = (nom: string) => {
-    const c = COMMUNES.find(x => x.nom === nom) ?? COMMUNES[0];
-    const d = c.districts[0];
-    setForm(f => ({ ...f, commune: nom, district: d.nom, quartier: d.nom, secteur: d.secteurs[0] }));
+    setForm(f => ({ ...f, commune: nom, district: "", quartier: "", secteur: "" }));
   };
   const handleDistrictChange = (nom: string) => {
-    const d = communeObj.districts.find(x => x.nom === nom) ?? communeObj.districts[0];
-    setForm(f => ({ ...f, district: nom, quartier: nom, secteur: d.secteurs[0] }));
+    setForm(f => ({ ...f, district: nom, quartier: nom, secteur: "" }));
   };
 
   const gpsWatchRef = useRef<number | null>(null);
@@ -476,7 +549,7 @@ export function ContribuableFormEnhanced({
   }, [form.type]);
 
   const canNext = () => {
-    if (step === 0) return !!(form.commune && form.district && form.secteur);
+    if (step === 0) return !!(form.commune && form.district?.trim());
     if (step === 1) return !!(form.nom && form.prenom && form.telephone);
     if (step === 2) return !!(form.type && form.surface);
     return totalPct === 100;
@@ -487,8 +560,8 @@ export function ContribuableFormEnhanced({
     const c: Contribuable = {
       id: initial?.id ?? `${communeCode}-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 90000) + 10000)}`,
       nom: form.nom!, prenom: form.prenom!, telephone: form.telephone!, email: form.email,
-      nin: form.nin ?? "", commune: form.commune!, district: form.district!,
-      quartier: form.district!, secteur: form.secteur!,
+      nin: form.nin ?? "", commune: form.commune!, district: form.district!.trim(),
+      quartier: form.district!.trim(), secteur: form.secteur?.trim() ?? "",
       adresseContribuable: form.adresseContribuable, localisationActivite: form.localisationActivite,
       coordGps: form.coordGps ?? "", type: form.type!, usage: form.usage!, surface: Number(form.surface),
       categorie: form.categorie!, memeProprietaire: form.memeProprietaire,
@@ -542,23 +615,38 @@ export function ContribuableFormEnhanced({
         {step === 0 && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
-              <Field label="Commune / Sous-préfecture" required>
-                <select className={selectCls} value={form.commune} onChange={e => handleCommuneChange(e.target.value)}>
-                  {COMMUNES.map(c => <option key={c.nom} value={c.nom}>{c.nom}</option>)}
-                </select>
-                <p className="text-[10px] font-mono text-muted-foreground mt-1">{communeObj.districts.length} districts disponibles</p>
-              </Field>
-              <Field label="District / Quartier" required>
-                <select className={selectCls} value={form.district} onChange={e => handleDistrictChange(e.target.value)}>
-                  {communeObj.districts.map(d => <option key={d.nom} value={d.nom}>{d.nom}</option>)}
-                </select>
-                <p className="text-[10px] font-mono text-muted-foreground mt-1">{districtObj.secteurs.length} secteurs dans ce district</p>
-              </Field>
-              <Field label="Secteur" required>
-                <select className={selectCls} value={form.secteur} onChange={e => setF("secteur", e.target.value)}>
-                  {districtObj.secteurs.map(s => <option key={s} value={s}>{s}</option>)}
+              <Field htmlFor={locationId} label="Commune / Sous-préfecture" required>
+                <select id={locationId} aria-required="true" className={`${selectCls} min-h-11`} value={form.commune} onChange={e => handleCommuneChange(e.target.value)}>
+                  {communeOptions.map(nom => <option key={nom} value={nom}>{nom}</option>)}
                 </select>
               </Field>
+              <LocationChoice key={`district-${form.commune}`} label="District / Quartier" value={form.district ?? ""}
+                options={districts.map(d => d.nom)} onChange={handleDistrictChange} required />
+              {!!form.district?.trim() && (
+                <LocationChoice key={`secteur-${form.commune}-${form.district}`} label="Secteur (facultatif)" value={form.secteur ?? ""}
+                  options={secteurs} onChange={value => setF("secteur", value)} />
+              )}
+              <p className="text-sm text-muted-foreground">
+                {!districts.length ? "Aucun quartier ou district référencé pour cette commune. Saisissez le nom du registre communal."
+                  : form.district && !secteurs.length ? "Aucun secteur référencé pour ce quartier ou district. Vous pouvez le saisir s’il est connu."
+                  : "Si une localité manque, saisissez son nom tel qu’il figure dans le registre communal."}
+              </p>
+              <details className="rounded-sm border border-border px-3">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Importer un registre de localités (CSV ou Excel)</summary>
+                <div className="space-y-2 pb-3 text-sm">
+                  <p>Dans la première feuille, utilisez les colonnes <strong>commune</strong>, <strong>district</strong> (ou <strong>quartier</strong>) et <strong>secteur</strong> (la valeur peut rester vide). Reprenez les libellés du menu, par exemple « {form.commune} ».</p>
+                  <p>L’import remplace la liste des communes présentes dans le fichier, uniquement dans ce navigateur. Les fiches existantes ne sont pas modifiées.</p>
+                  <label className="block">
+                    <span className="font-medium">Choisir le fichier</span>
+                    <input type="file" accept=".csv,.xlsx" disabled={importing} className="block min-h-11 w-full py-2 focus-visible:ring-2 focus-visible:ring-ring" onChange={e => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (file) void importerLocalites(file);
+                    }} />
+                  </label>
+                  <p role="status">{importing ? "Import en cours…" : importMessage}</p>
+                </div>
+              </details>
             </div>
 
             <Field label="Adresse complète du contribuable">

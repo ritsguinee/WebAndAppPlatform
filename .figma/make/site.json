@@ -1,0 +1,11 @@
+{
+  "title": "SNRR-BARRY",
+  "description": "This platform connects users with tailored services and resources, enhancing productivity and collaboration for individuals and businesses alike.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

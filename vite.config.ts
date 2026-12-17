@@ -5,25 +5,12 @@ import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
 
-
-function figmaAssetResolver() {
-  return {
-    name: 'figma-asset-resolver',
-    resolveId(id) {
-      if (id.startsWith('figma:asset/')) {
-        const filename = id.replace('figma:asset/', '')
-        return path.resolve(__dirname, 'src/assets', filename)
-      }
-    },
-  }
-}
-
 export default defineConfig({
   plugins: [
-    figmaAssetResolver(),
     react(),
     tailwindcss(),
-    basicSsl(),
+    // Make terminates HTTPS at its proxy and probes Vite over HTTP.
+    ...(process.env.FIGMA ? [] : [basicSsl()]),
     VitePWA({
       disable: true,
       registerType: 'autoUpdate',
@@ -76,7 +63,4 @@ export default defineConfig({
     alias: { '@': path.resolve(__dirname, './src') },
   },
   assetsInclude: ['**/*.svg', '**/*.csv'],
-  server: {
-    https: true,
-  },
 })

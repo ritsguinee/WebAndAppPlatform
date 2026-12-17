@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from "react";
-import "maplibre-gl/dist/maplibre-gl.css";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell, Legend,
@@ -31,6 +30,10 @@ import { ContribuableFormEnhanced } from "./components/ContribuableFormEnhanced"
 import { canAccessView, hasPermission, ROLE_COLORS, ROLE_PERMISSIONS, ROLE_DESCRIPTIONS } from "./utils/roles-permissions";
 import type { Role, Permission } from "./utils/roles-permissions";
 import type { ExportColumn } from "./utils/export-utils";
+import { FinanceLocale, type FinanceEntry } from "./components/FinanceLocale";
+import { LeafletCommune } from "./components/LeafletCommune";
+import { IdentiteDocuments } from "./components/IdentiteDocuments";
+import { FISCAL_YEARS, TAX_PERIODS, REVENUE_OPTIONS, NoticeContext, currencyGNF, type NoticeIdentity } from "./utils/fiscal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type View = "dashboard" | "recensement" | "taxation" | "paiements" | "cartographie" | "rapports" | "business-intelligence" | "exercice-fiscal" | "utilisateurs" | "securite" | "parametres" | "notifications";
@@ -110,7 +113,11 @@ interface Utilisateur {
 interface Taxe {
   id: string; libelle: string; categorie: string; taux: number;
   base: string; periodicite: string; actif: boolean;
+  mode?: "taux" | "forfait"; montant?: number;
 }
+
+const isFixedTax = (t: Partial<Taxe>) => t.mode ? t.mode === "forfait" : !t.taux;
+const taxDisplay = (t: Taxe) => isFixedTax(t) ? t.montant === undefined ? "Montant à renseigner" : currencyGNF(t.montant) : `${t.taux} %`;
 
 // ─── Données initiales ────────────────────────────────────────────────────────
 const CONTRIBUABLES_INIT: Contribuable[] = [
@@ -357,8 +364,8 @@ function seededRand(seed: string, idx: number): number {
   return Math.abs(h % 1000) / 1000;
 }
 
-// ─── Real Guinea administrative geography ─────────────────────────────────────
-// Sources: découpages administratifs officiels de la République de Guinée
+// ─── Référentiel géographique indicatif de la Guinée ───────────────────────────
+// Les listes sont non exhaustives ; les codes générés par s() sont indicatifs.
 interface GeoData {
   nom: string;                                              // official full name of the main entity
   districts: { nom: string; secteurs: string[] }[];        // quartiers of the main commune urbaine
@@ -366,16 +373,17 @@ interface GeoData {
 }
 
 const s = (pfx: string, n: number) => Array.from({ length: n }, (_, i) => `${pfx}-S${i + 1}`);
+const quartiersSansSecteurs = (noms: string[]): GeoData["districts"] => noms.map(nom => ({ nom, secteurs: [] }));
 
 const GUINEA_GEO: Record<string, GeoData> = {
   // ── CONAKRY ──────────────────────────────────────────────────────────────────
   "conakry-kaloum": {
     nom: "Commune de Kaloum",
     districts: [
-      { nom: "Almamya",   secteurs: ["Almamya-S1", "Almamya-S2", "Almamya-S3", "Almamya-S4"] },
+      // https://fr.wikipedia.org/wiki/Kaloum#Quartiers
+      ...quartiersSansSecteurs(["Almamya I", "Almamya II"]),
       { nom: "Boulbinet", secteurs: ["Boulbinet-S1", "Boulbinet-S2", "Boulbinet-S3"] },
-      { nom: "Coronthie", secteurs: ["Coronthie-S1", "Coronthie-S2", "Coronthie-S3", "Coronthie-S4", "Coronthie-S5"] },
-      { nom: "Kaloum",    secteurs: ["Kaloum-S1", "Kaloum-S2", "Kaloum-S3"] },
+      ...quartiersSansSecteurs(["Coronthie I", "Coronthie II", "Kassa", "Koulewondy", "Manquepas", "Sandervalia", "Sans Fil", "Tamara", "Téminetaye"]),
       { nom: "Tombo",     secteurs: ["Tombo-S1", "Tombo-S2", "Tombo-S3", "Tombo-S4"] },
     ],
   },
@@ -408,12 +416,14 @@ const GUINEA_GEO: Record<string, GeoData> = {
   "conakry-matam": {
     nom: "Commune de Matam",
     districts: [
-      { nom: "Dabondy",    secteurs: s("DAB", 3) },
-      { nom: "Enco-5",     secteurs: s("EN5", 2) },
-      { nom: "Hamdallaye", secteurs: s("HAM", 4) },
-      { nom: "Madina",     secteurs: s("MAD", 5) },
+      // https://fr.wikipedia.org/wiki/Matam_(Guin%C3%A9e)
+      ...quartiersSansSecteurs([
+        "Bonfi", "Bonfi Marché", "Bonfi Routière", "Boussoura", "Carrière Centre", "Carrière Cité",
+        "Coléah Centre", "Coléah Cité", "Coléah Domino", "Coléah Imprimerie", "Hermakonon Mosquée",
+        "Hermakonon Permanance", "Lanseboundji", "Madina Centre", "Madina Cité (SIG)", "Madina Marché",
+        "Madina Mosquée", "Madina École", "Mafanco", "Mafanco Centre", "Matam Centre", "Matam Lido", "Touguiwondy",
+      ]),
       { nom: "Matam",      secteurs: s("MAT", 3) },
-      { nom: "Taouyah",    secteurs: s("TAO", 4) },
     ],
   },
   "conakry-matoto": {
@@ -434,11 +444,8 @@ const GUINEA_GEO: Record<string, GeoData> = {
     nom: "Commune Urbaine de Kindia",
     districts: [
       { nom: "Centre-ville",  secteurs: ["Marché", "Mairie", "Mosquée", "Préfecture"] },
-      { nom: "Kouria",        secteurs: s("KOU", 3) },
-      { nom: "Sangoyah",      secteurs: s("SAN", 3) },
-      { nom: "Tinsou",        secteurs: s("TIN", 2) },
-      { nom: "Mambia",        secteurs: s("MAM", 2) },
-      { nom: "Gbèrè",         secteurs: s("GBE", 3) },
+      // https://fr.wikipedia.org/wiki/Kindia
+      ...quartiersSansSecteurs(["Gangan", "Sambaya", "Koliady I", "Kenendé", "Kindia-Gare", "Sinaniya", "Condetta III"]),
     ],
     sousPrefectures: [],
   },
@@ -928,8 +935,8 @@ function genSimContribuables(
       prenom: firstnames[prenomIdx],
       telephone: `+224 6${String(Math.floor(r(11)*9)+1)}${String(Math.floor(r(12)*10000000)).padStart(7,"0")}`,
       nin: `GN${year}${String(Math.floor(r(13)*90000000)+10000000)}`,
-      quartier: dist?.nom ?? "Centre-ville",
-      secteur: dist?.secteurs?.[Math.floor(r(14)*((dist?.secteurs?.length??1)))] ?? "S-01",
+      quartier: dist?.nom ?? "",
+      secteur: dist?.secteurs[Math.floor(r(14) * dist.secteurs.length)] ?? "",
       type: types[typeIdx],
       usage: usages[usageIdx],
       surface,
@@ -951,41 +958,26 @@ function buildCommuneConfig(communeId: string, communeName: string): CommuneConf
 
   // Mamou — use exact known data
   if (communeId === "mamou" || communeId === "mamou-cu") {
-    const mamouDistricts = PREFECTURE_MAMOU.communes[0].districts ?? (PREFECTURE_MAMOU.communes[0] as any).quartiers?.map((q: any) => ({ nom: q.nom, secteurs: q.secteurs, lat: q.lat, lng: q.lng })) ?? [];
     return {
       code: "MOU",
       communeName,
       communes: PREFECTURE_MAMOU.communes,
-      sousPrefectures: PREFECTURE_MAMOU.sousPrefectures,
-      spStats: SP_STATS,
+      sousPrefectures: communeId === "mamou" ? PREFECTURE_MAMOU.sousPrefectures : [],
+      spStats: communeId === "mamou" ? SP_STATS : { [PREFECTURE_MAMOU.communes[0].nom]: SP_STATS[PREFECTURE_MAMOU.communes[0].nom] },
       quartierColors: QUARTIER_COLORS,
       agents: AGENTS_RECENSEURS,
       mapCenter: { lat: MAMOU_CENTER.lat, lng: MAMOU_CENTER.lng, zoom: 13 },
     };
   }
 
-  // Use real Guinea geo data if available
+  // An unlisted workspace can still use manual location entry.
   const geo = GUINEA_GEO[communeId];
 
   const isPrefecture = communeName.toLowerCase().startsWith("préfecture");
   const entityLabel = isPrefecture ? "Préfecture" : "Commune Urbaine";
   const mainNom = geo?.nom ?? (isPrefecture ? `Commune Urbaine de ${baseName}` : communeName);
-  const districts = geo?.districts ?? [
-    { nom: `${baseName}-Centre`, secteurs: ["Marché", "Mairie", "Mosquée", "Gare"] },
-    { nom: `${baseName}-Nord`,   secteurs: ["Nord-S1", "Nord-S2", "Nord-S3"] },
-    { nom: `${baseName}-Sud`,    secteurs: ["Sud-S1", "Sud-S2", "Sud-S3"] },
-    { nom: "Résidentiel",        secteurs: ["Rés-S1", "Rés-S2"] },
-    { nom: "Zone Commerciale",   secteurs: ["ZC-S1", "ZC-S2", "ZC-S3"] },
-  ];
-
-  const communeUrbaine = { nom: mainNom, districts };
-
-  // Sous-préfectures: use real data if available, else generate
-  const spSuffixes = ["Centre", "Nord", "Sud", "Est", "Ouest", "Rural", "Périphérie", "Plateau"];
-  const sousPrefectures: string[] = geo?.sousPrefectures ?? Array.from(
-    { length: isPrefecture ? 6 + Math.floor(r(1) * 4) : 3 + Math.floor(r(1) * 3) },
-    (_, i) => i === 0 ? `${baseName}-Centre` : `SP-${baseName}-${spSuffixes[i % spSuffixes.length]}`
-  );
+  const districts = geo?.districts ?? [];
+  const sousPrefectures = isPrefecture ? geo?.sousPrefectures ?? [] : [];
 
   // Build spStats with seeded values
   const spStats: CommuneConfig["spStats"] = {};
@@ -1047,7 +1039,7 @@ const PREFECTURE_MAMOU = {
   communes: [
     {
       nom: "Commune Urbaine de Mamou",
-      quartiers: [
+      districts: [
         { nom: "Centre-ville", lat: 10.3801, lng: -12.0871, secteurs: ["S-01", "S-02", "S-03"] },
         { nom: "Sikhourou", lat: 10.3792, lng: -12.0862, secteurs: ["S-04", "S-05", "S-06"] },
         { nom: "Gongoré", lat: 10.3788, lng: -12.0892, secteurs: ["S-07", "S-08", "S-09", "S-10"] },
@@ -1750,7 +1742,7 @@ function ContribuableForm({
   communeName?: string;
 }) {
   const mainCommune = communeConfig?.communes[0] ?? PREFECTURE_MAMOU.communes[0];
-  const quartiers = (mainCommune as any).districts ?? (mainCommune as any).quartiers ?? [];
+  const quartiers = mainCommune.districts;
   const firstQ = quartiers[0]?.nom ?? "Centre-ville";
   const communeCode = communeConfig?.code ?? "MOU";
   const [form, setForm] = useState<Partial<Contribuable>>({
@@ -2770,41 +2762,50 @@ function TaxeForm({ initial, onSave, onClose }: {
 }) {
   const [form, setForm] = useState<Partial<Taxe>>({
     libelle: "", categorie: "CFU", taux: 0, base: "Valeur locative", periodicite: "Annuelle", actif: true, ...initial,
+    mode: initial && isFixedTax(initial) ? "forfait" : "taux",
   });
   const set = (k: keyof Taxe, v: string | number | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSave = () => {
-    if (!form.libelle) { alert("Libellé requis."); return; }
+    if (!form.libelle?.trim()) { alert("Libellé requis."); return; }
     onSave({
       id: initial?.id ?? genId("TAX"),
-      libelle: form.libelle!, categorie: form.categorie!,
-      taux: Number(form.taux), base: form.base!,
+      libelle: form.libelle.trim(), categorie: form.categorie!,
+      taux: form.mode === "forfait" ? 0 : Number(form.taux), base: form.mode === "forfait" ? "Montant fixe" : form.base === "Montant fixe" ? "Valeur locative" : form.base!,
+      mode: form.mode, montant: form.mode === "forfait" ? Number(form.montant) : undefined,
       periodicite: form.periodicite!, actif: form.actif!,
     });
   };
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="p-6 space-y-4">
+      <label className="block space-y-1 text-sm">Recette communale
+        <select className={selectCls} defaultValue="" onChange={e => {
+          const option = REVENUE_OPTIONS.find(r => r.name === e.target.value);
+          if (option) setForm(f => ({ ...f, libelle: option.name, categorie: option.category, mode: option.fixed ? "forfait" : "taux", periodicite: option.period, montant: undefined, taux: undefined, base: option.category === "Patentes" ? "Chiffre d'affaires" : "Valeur locative" }));
+        }}>
+          <option value="">Choisir un modèle ou saisir un libellé</option>
+          {REVENUE_OPTIONS.map(r => <option key={r.name}>{r.name}</option>)}
+        </select>
+      </label>
+      <p className="text-sm text-muted-foreground">Liste indicative et non exhaustive. Vérifiez la nomenclature officielle et le tarif local avant utilisation.</p>
       <Field label="Libellé de la taxe" required>
-        <input className={inputCls} value={form.libelle} onChange={(e) => set("libelle", e.target.value)} placeholder="ex. CFU — Catégorie A" />
+        <input required aria-label="Libellé de la taxe" className={inputCls} value={form.libelle} onChange={(e) => set("libelle", e.target.value)} placeholder="ex. CFU — Catégorie A" />
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Catégorie">
-          <select className={selectCls} value={form.categorie} onChange={(e) => set("categorie", e.target.value)}>
-            {["CFU", "Patentes", "Marchés", "Domaine", "Divers"].map((c) => <option key={c}>{c}</option>)}
+          <select aria-label="Catégorie" className={selectCls} value={form.categorie} onChange={(e) => set("categorie", e.target.value)}>
+            {[...new Set([...REVENUE_OPTIONS.map(r => r.category), "Divers", ...(form.categorie ? [form.categorie] : [])])].map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>
-        <Field label="Taux (%)">
-          <input type="number" step="0.1" className={inputCls} value={form.taux} onChange={(e) => set("taux", e.target.value)} min="0" max="100" />
-        </Field>
-        <Field label="Base de calcul">
-          <select className={selectCls} value={form.base} onChange={(e) => set("base", e.target.value)}>
-            {["Valeur locative", "Chiffre d'affaires", "Forfait mensuel", "Surface × tarif"].map((b) => <option key={b}>{b}</option>)}
-          </select>
-        </Field>
+        <label className="space-y-1 text-sm">Mode de calcul<select className={selectCls} value={form.mode} onChange={e => set("mode", e.target.value)}><option value="taux">Taux (%)</option><option value="forfait">Montant fixe (GNF)</option></select></label>
+        {form.mode === "forfait"
+          ? <label className="space-y-1 text-sm">Montant fixe (GNF)<input required type="number" min="0" step="1" className={inputCls} value={form.montant ?? ""} onChange={e => set("montant", e.target.value)} /></label>
+          : <><label className="space-y-1 text-sm">Taux (%)<input required type="number" min="0" max="100" step="any" className={inputCls} value={form.taux ?? ""} onChange={e => set("taux", e.target.value)} /></label>
+            <label className="space-y-1 text-sm">Base de calcul<select className={selectCls} value={form.base === "Montant fixe" ? "Valeur locative" : form.base} onChange={e => set("base", e.target.value)}>{["Valeur locative", "Chiffre d'affaires", "Surface × tarif"].map(b => <option key={b}>{b}</option>)}</select></label></>}
         <Field label="Périodicité">
-          <select className={selectCls} value={form.periodicite} onChange={(e) => set("periodicite", e.target.value)}>
-            {["Annuelle", "Mensuelle", "Trimestrielle"].map((p) => <option key={p}>{p}</option>)}
+          <select aria-label="Périodicité" className={selectCls} value={form.periodicite} onChange={(e) => set("periodicite", e.target.value)}>
+            {[...new Set([...TAX_PERIODS, ...(form.periodicite ? [form.periodicite] : [])])].map((p) => <option key={p}>{p}</option>)}
           </select>
         </Field>
       </div>
@@ -2837,13 +2838,14 @@ function SimulationFiscale({ taxes, contribuables, onClose }: {
   const simulate = () => {
     if (!contrib) return;
     const applicables = taxes.filter((t) => {
+      if (!t.actif || (isFixedTax(t) && t.montant === undefined)) return false;
       if (t.categorie === "CFU" && t.libelle.includes(`Catégorie ${contrib.categorie}`)) return true;
       if (t.categorie === "Patentes" && contrib.type === "Commercial") return true;
       return false;
     });
     setResult(applicables.map((t) => ({
       libelle: t.libelle,
-      montant: t.taux > 0 ? Math.round(contrib.valeur * t.taux / 100) : 120000,
+      montant: isFixedTax(t) ? t.montant ?? 0 : Math.round(contrib.valeur * t.taux / 100),
     })));
   };
 
@@ -3589,7 +3591,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
   canCreate?: boolean; canEdit?: boolean; canDelete?: boolean;
 }) {
   const [filter, setFilter] = useState("Tous");
-  const cats = ["Tous", "CFU", "Patentes", "Marchés", "Domaine", "Divers"];
+  const cats = ["Tous", ...new Set(taxes.map(t => t.categorie))];
   const filtered = taxes.filter((t) => filter === "Tous" || t.categorie === filter);
 
   return (
@@ -3612,7 +3614,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
       </div>
 
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex border border-border rounded-sm overflow-hidden">
+        <div className="flex flex-wrap border border-border rounded-sm overflow-hidden">
           {cats.map((c) => (
             <button key={c} onClick={() => setFilter(c)} className={`px-3 py-1.5 text-xs font-mono transition-colors ${filter === c ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{c}</button>
           ))}
@@ -3624,7 +3626,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
                 <td>${t.id}</td>
                 <td>${t.libelle}</td>
                 <td>${t.categorie}</td>
-                <td>${t.taux > 0 ? t.taux + "%" : "Forfait"}</td>
+                <td>${taxDisplay(t)}</td>
                 <td>${t.base}</td>
                 <td>${t.periodicite}</td>
                 <td style="color:${t.actif ? "#15803d" : "#b91c1c"};font-weight:bold">${t.actif ? "Actif" : "Inactif"}</td>
@@ -3632,7 +3634,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
             printSection({
               title: "Barème des Taxes et Redevances",
               subtitle: `Filtre: ${filter} — ${filtered.length} taux`,
-              html: `<table><thead><tr><th>ID</th><th>Libellé</th><th>Catégorie</th><th>Taux</th><th>Base</th><th>Périodicité</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`,
+              html: `<table><thead><tr><th>ID</th><th>Libellé</th><th>Catégorie</th><th>Taux ou montant</th><th>Base</th><th>Périodicité</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`,
             });
           }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono border border-border rounded-sm hover:bg-secondary transition-colors bg-card">
             <Printer size={12} /> Imprimer
@@ -3642,7 +3644,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
           </button>
           {canCreate !== false && (
             <button onClick={onAdd} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono bg-primary text-primary-foreground rounded-sm hover:opacity-90 transition-opacity">
-              <Plus size={12} /> Nouveau taux
+              <Plus size={12} /> Nouvelle taxe
             </button>
           )}
         </div>
@@ -3652,7 +3654,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
-              {["Code", "Libellé", "Catégorie", "Taux", "Base de calcul", "Périodicité", "Statut", "Actions"].map((h) => (
+              {["Code", "Libellé", "Catégorie", "Taux ou montant", "Base de calcul", "Périodicité", "Statut", "Actions"].map((h) => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-mono uppercase tracking-widest text-muted-foreground">{h}</th>
               ))}
             </tr>
@@ -3666,7 +3668,7 @@ function Taxation({ taxes, contribuables, onAdd, onEdit, onDelete, onSimulation,
                   <span className="text-xs font-mono border border-border px-1.5 py-0.5 rounded-sm text-muted-foreground">{t.categorie}</span>
                 </td>
                 <td className="px-4 py-3 font-mono text-sm font-bold text-primary">
-                  {t.taux > 0 ? `${t.taux}%` : "Forfait"}
+                  {taxDisplay(t)}
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground">{t.base}</td>
                 <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{t.periodicite}</td>
@@ -4142,7 +4144,7 @@ function Cartographie({ onNavigate, contribuables, communeName = "Mamou", commun
   const mainCommune = prefecture.communes[0];
   const quartierColors = (prefecture as CommuneConfig).quartierColors ?? QUARTIER_COLORS;
   const mapCenter = (prefecture as CommuneConfig).mapCenter ?? { lat: MAMOU_CENTER.lat, lng: MAMOU_CENTER.lng, zoom: 13 };
-  const districts = mainCommune.districts ?? (mainCommune as any).quartiers ?? [];
+  const districts = mainCommune.districts;
 
   // Build quartier stats dynamically from districts (seeded per commune)
   const localQuartierStats = districts.map((d, i) => ({
@@ -4616,16 +4618,17 @@ function Rapports({ contribuables, recettesData, communeName = "Mamou", communeC
     }
   }, [period]);
 
-  const allCommunes = ["Toutes", ...Object.keys(spStats)];
+  const communeDossiers = contribuables.filter(c => (c.commune ?? c.quartier) === filtreCommune);
+  const allCommunes = ["Toutes", ...new Set([...Object.keys(spStats), ...contribuables.map(c => c.commune ?? c.quartier).filter(Boolean)])];
   const allDistricts = filtreCommune !== "Toutes"
-    ? ["Tous", ...Object.keys(spStats[filtreCommune]?.districts ?? {})]
+    ? ["Tous", ...new Set([...Object.keys(spStats[filtreCommune]?.districts ?? {}), ...communeDossiers.map(c => c.district ?? c.quartier).filter(Boolean)])]
     : ["Tous"];
 
   const handleCommuneFilter = (c: string) => { setFiltreCommune(c); setFiltreDistrict("Tous"); setFiltreSecteur("Tous"); };
   const handleDistrictFilter = (d: string) => { setFiltreDistrict(d); setFiltreSecteur("Tous"); };
 
   const allSecteurs = filtreDistrict !== "Tous" && filtreCommune !== "Toutes"
-    ? ["Tous", ...(spStats[filtreCommune]?.districts[filtreDistrict]?.secteurs ?? [])]
+    ? ["Tous", ...new Set([...(spStats[filtreCommune]?.districts[filtreDistrict]?.secteurs ?? []), ...communeDossiers.filter(c => (c.district ?? c.quartier) === filtreDistrict).map(c => c.secteur).filter(Boolean)])]
     : ["Tous"];
 
   const activeFilterCount = [
@@ -6118,20 +6121,23 @@ const CATS_FISCAUX: { key: keyof ObjectifsFiscaux; label: string; color: string 
 ];
 
 function ExerciceFiscal({
-  store, annee: initAnnee, onSave,
+  store, annee: initAnnee, onSave, finance, onFinance,
 }: {
   store: ExerciceStore;
   annee: string;
   onSave: (annee: string, store: ExerciceStore) => void;
+  finance: Record<string, FinanceEntry[]>;
+  onFinance: (year: string, entries: FinanceEntry[]) => boolean;
 }) {
-  const ANNEES = ["2022","2023","2024","2025","2026"];
+  const ANNEES = FISCAL_YEARS;
 
   const blankYear = () => ({
     mois: MOIS_LABELS.map((m, i) => ({ id:`m${i+1}`, mois:m, cfu:0, patentes:0, marches:0, autres:0 })),
     objectifs: { cfu:0, patentes:0, marches:0, autres:0 },
   });
 
-  const [annee, setAnnee] = useState(initAnnee);
+  const [annee, setAnnee] = useState(ANNEES.includes(initAnnee) ? initAnnee : "2024");
+  const [tab, setTab] = useState<"recettes" | "finances">("recettes");
   const [saved, setSaved] = useState(false);
   const [draft, setDraft] = useState<ExerciceStore>(() => {
     const s: ExerciceStore = {};
@@ -6168,6 +6174,14 @@ function ExerciceFiscal({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-pressed={tab === "recettes"} onClick={() => setTab("recettes")} className="min-h-11 rounded-sm border border-border px-4 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">Recettes fiscales</button>
+        <button type="button" aria-pressed={tab === "finances"} onClick={() => setTab("finances")} className="min-h-11 rounded-sm border border-border px-4 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">Finances et transferts</button>
+      </div>
+      {tab === "finances" ? <>
+        <label className="flex w-fit items-center gap-2 text-sm">Exercice fiscal<select className={`${selectCls} min-h-11`} value={annee} onChange={e => setAnnee(e.target.value)}>{ANNEES.map(y => <option key={y}>{y}</option>)}</select></label>
+        <FinanceLocale key={annee} year={annee} entries={finance[annee] ?? []} onChange={entries => onFinance(annee, entries)} />
+      </> : <>
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -6178,6 +6192,7 @@ function ExerciceFiscal({
         </div>
         <div className="flex items-center gap-2">
           <select
+            aria-label="Exercice fiscal"
             value={annee}
             onChange={e => { setAnnee(e.target.value); setSaved(false); }}
             className="px-3 py-2 text-sm bg-input-background border border-border rounded-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary"
@@ -6333,6 +6348,7 @@ function ExerciceFiscal({
           />
         </div>
       )}
+      </>}
     </div>
   );
 }
@@ -6374,7 +6390,7 @@ function Parametres({ canEdit = false, communeName = "Mamou", communeDomain = "m
           <div className="grid grid-cols-2 gap-4">
             <Field label="Année fiscale">
               <select className={selectCls} value={form.anneeFiscale} onChange={(e) => set("anneeFiscale", e.target.value)}>
-                {["2022", "2023", "2024", "2025"].map((y) => <option key={y}>{y}</option>)}
+                {FISCAL_YEARS.map((y) => <option key={y}>{y}</option>)}
               </select>
             </Field>
             <Field label="Devise">
@@ -6967,11 +6983,10 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
   // Adapt seed contribuables to this commune's geography and ID prefix
   const adaptContribuables = (): Contribuable[] => {
     const quartiers = communeConfig.communes[0]?.districts ?? [];
-    const firstQ = quartiers[0]?.nom ?? "Centre-ville";
     return CONTRIBUABLES_INIT.map((c, i) => {
       const q = quartiers[i % Math.max(quartiers.length, 1)];
-      const quartier = q?.nom ?? firstQ;
-      const secteur = q?.secteurs[0] ?? "S-01";
+      const quartier = q?.nom ?? "";
+      const secteur = q?.secteurs[0] ?? "";
       const year = new Date().getFullYear();
       return {
         ...c,
@@ -7033,11 +7048,17 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
   // Exercice fiscal — tenant-scoped
   const exerciceKeyT = tKey("exercice_recettes");
   const [exerciceStore, setExerciceStore] = useState<ExerciceStore>(() => loadExerciceFor(exerciceKeyT));
-  const [exerciceAnnee, setExerciceAnnee] = useState("2024");
+  const [exerciceAnnee, setExerciceAnnee] = useState(() => tLoad("exercice_annee", () => "2024"));
+  const [finance, setFinance] = useState<Record<string, FinanceEntry[]>>(() => tLoad("registre_financier", () => ({})));
+  const [noticeIdentity, setNoticeIdentity] = useState<NoticeIdentity>(() => tLoad("identite_avis", () => ({})));
+  const saveLocalDocument = (key: string, data: unknown) => {
+    try { localStorage.setItem(tKey(key), JSON.stringify(data)); return true; } catch { return false; }
+  };
   const handleSaveExercice = (annee: string, store: ExerciceStore) => {
     setExerciceStore(store);
     setExerciceAnnee(annee);
     saveExerciceFor(exerciceKeyT, store);
+    tSave("exercice_annee", annee);
   };
   const recettesActuelles: RecetteMois[] = exerciceStore[exerciceAnnee]?.mois ?? RECETTES_DEFAULT;
 
@@ -7329,10 +7350,18 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
           communeId={communeId}
         />
       ));
-      case "cartographie": return guard("cartographie", <Cartographie onNavigate={setView} contribuables={contribuables} communeName={communeName} communeConfig={communeConfig} communeId={communeId} />);
+      case "cartographie": return guard("cartographie", <LeafletCommune
+        commune={communeName} center={communeConfig.mapCenter ?? { ...MAMOU_CENTER, zoom: 13 }}
+        districts={communeConfig.communes.flatMap(c => c.districts)}
+        records={contribuables.filter(c => !CONTRIBUABLES_INIT.some(seed => seed.nin === c.nin && seed.coordGps === c.coordGps))}
+        agents={utilisateurs.filter(u => u.role.startsWith("Agent"))} currentId={currentUser.id} online={isOnline} />);
       case "rapports": return guard("rapports", <Rapports contribuables={contribuables} recettesData={recettesActuelles} communeName={communeName} communeConfig={communeConfig} />);
       case "business-intelligence": return guard("business-intelligence", <BusinessIntelligence />);
-      case "exercice-fiscal": return guard("exercice-fiscal", <ExerciceFiscal store={exerciceStore} annee={exerciceAnnee} onSave={handleSaveExercice} />);
+      case "exercice-fiscal": return guard("exercice-fiscal", <ExerciceFiscal store={exerciceStore} annee={exerciceAnnee} onSave={handleSaveExercice} finance={finance} onFinance={(year, entries) => {
+        const next = { ...finance, [year]: entries };
+        if (!saveLocalDocument("registre_financier", next)) return false;
+        setFinance(next); return true;
+      }} />);
       case "utilisateurs": return guard("utilisateurs", (
         <div className="space-y-5">
           {/* Admin section tabs */}
@@ -7380,7 +7409,13 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
         </div>
       ));
       case "securite": return guard("securite", <Securite canManage={userHasPermission("manage_securite")} auditLogs={auditLogs} onClearLogs={handleClearAuditLogs} />);
-      case "parametres": return guard("parametres", <Parametres canEdit={userHasPermission("edit_parametres")} communeName={communeName} communeDomain={communeDomain} />);
+      case "parametres": return guard("parametres", <div className="space-y-6">
+        <IdentiteDocuments value={noticeIdentity} officers={officers} canEdit={userHasPermission("edit_parametres")} onSave={identity => {
+          if (!userHasPermission("edit_parametres") || !saveLocalDocument("identite_avis", identity)) return false;
+          setNoticeIdentity(identity); return true;
+        }} />
+        <Parametres canEdit={userHasPermission("edit_parametres")} communeName={communeName} communeDomain={communeDomain} />
+      </div>);
       case "notifications": return guard("notifications", (
         <NotificationsView
           notifications={notificationLogs}
@@ -7398,8 +7433,13 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
 
   // Sidebar groups
   const groups = ["", "Modules", "Administration"];
+  const officers = utilisateurs.filter(u => u.role === "Receveur municipal" && u.statut === "Actif");
+  const officer = officers.find(u => u.id === noticeIdentity.recipientId) ?? (officers.length === 1 ? officers[0] : undefined);
 
   return (
+    <NoticeContext.Provider value={{ ...noticeIdentity, commune: communeName, year: exerciceAnnee,
+      officer: officer ? `${officer.prenom} ${officer.nom}` : undefined,
+      signature: officer && officer.id === noticeIdentity.recipientId ? noticeIdentity.signature : undefined }}>
     <div className="flex h-screen bg-background overflow-hidden" style={{ fontFamily: "'Inter', sans-serif" }}>
       {/* Sidebar */}
       <aside className={`${sidebarOpen ? "w-64" : "w-0 overflow-hidden"} shrink-0 bg-[#0F2040] text-white flex flex-col transition-all duration-300 ease-in-out`}>
@@ -7684,7 +7724,7 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
       )}
 
       {modal === "new-taxe" && (
-        <Modal title="Nouveau taux fiscal" onClose={closeModal} size="md">
+        <Modal title="Nouvelle taxe communale" onClose={closeModal} size="md">
           <TaxeForm
             onSave={(t) => { setTaxes((prev) => [...prev, t]); addAuditLog(`Nouveau taux fiscal — ${t.libelle}`); closeModal(); }}
             onClose={closeModal}
@@ -7693,7 +7733,7 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
       )}
 
       {modal === "edit-taxe" && modalData && (
-        <Modal title="Modifier le taux fiscal" onClose={closeModal} size="md">
+        <Modal title="Modifier la taxe communale" onClose={closeModal} size="md">
           <TaxeForm
             initial={modalData as Taxe}
             onSave={(t) => { setTaxes((prev) => prev.map((x) => x.id === t.id ? t : x)); addAuditLog(`Modification taux fiscal — ${t.libelle}`, "warning"); closeModal(); }}
@@ -7828,6 +7868,7 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
         </Modal>
       )}
     </div>
+    </NoticeContext.Provider>
   );
 }
 
