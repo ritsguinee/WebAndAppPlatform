@@ -315,12 +315,16 @@ interface CommuneEntry {
 }
 
 const COMMUNES_GUINEE: CommuneEntry[] = [
-  // ── Conakry — 5 communes urbaines ─────────────────────────────────────────
+  // ── Conakry ──────────────────────────────────────────────────────────────
   { id: "conakry-kaloum",  nom: "Kaloum",      nomOfficiel: "Commune de Kaloum",      region: "Conakry",     type: "commune" },
   { id: "conakry-dixinn",  nom: "Dixinn",      nomOfficiel: "Commune de Dixinn",      region: "Conakry",     type: "commune" },
   { id: "conakry-ratoma",  nom: "Ratoma",      nomOfficiel: "Commune de Ratoma",      region: "Conakry",     type: "commune" },
   { id: "conakry-matam",   nom: "Matam",       nomOfficiel: "Commune de Matam",       region: "Conakry",     type: "commune" },
   { id: "conakry-matoto",  nom: "Matoto",      nomOfficiel: "Commune de Matoto",      region: "Conakry",     type: "commune" },
+  { id: "conakry-lambanyi", nom: "Lambanyi",   nomOfficiel: "Commune de Lambanyi",    region: "Conakry",     type: "commune" },
+  { id: "conakry-sonfonia", nom: "Sonfonia",   nomOfficiel: "Commune de Sonfonia",    region: "Conakry",     type: "commune" },
+  { id: "conakry-gbessia",  nom: "Gbessia",    nomOfficiel: "Commune de Gbessia",     region: "Conakry",     type: "commune" },
+  { id: "conakry-tombolia", nom: "Tombolia",   nomOfficiel: "Commune de Tombolia",    region: "Conakry",     type: "commune" },
 
   // ── Région de Kindia ──────────────────────────────────────────────────────
   { id: "coyah",           nom: "Coyah",       nomOfficiel: "Préfecture de Coyah",       region: "Kindia",   type: "prefecture" },

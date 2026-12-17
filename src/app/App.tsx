@@ -870,6 +870,7 @@ const GUINEA_CENTERS: Record<string, { lat: number; lng: number; zoom: number }>
 
 function getCenter(communeId: string): { lat: number; lng: number; zoom: number } {
   if (GUINEA_CENTERS[communeId]) return GUINEA_CENTERS[communeId];
+  if (communeId.startsWith("conakry-")) return { lat: 9.62, lng: -13.59, zoom: 11 };
   // Fuzzy match: strip suffixes like -cu, -prefecture
   const base = communeId.replace(/-(cu|prefecture|pref|urbaine)$/i, "");
   if (GUINEA_CENTERS[base]) return GUINEA_CENTERS[base];

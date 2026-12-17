@@ -1,5 +1,5 @@
 import { useId, useState, useEffect, useRef, useMemo } from "react";
-import { cleLocale, lireLocalites, localitesCommune, LOCALITES_KEY, type Localite } from "../utils/localites";
+import { cleLocale, lireLocalites, localitesCommune, LOCALITES_KEY, sourceLocalites, type Localite } from "../utils/localites";
 import {
   ChevronRight, ChevronLeft, Save, MapPin, User, Home, Calculator,
   CheckCircle2, Camera, Upload, X, Navigation, Loader2, Video, VideoOff, AlertTriangle,
@@ -299,6 +299,7 @@ export function ContribuableFormEnhanced({
 
   const districts = useMemo(() => localitesCommune(form.commune ?? "", catalogue), [form.commune, catalogue]);
   const secteurs = districts.find(d => cleLocale(d.nom) === cleLocale(form.district ?? ""))?.secteurs ?? [];
+  const source = sourceLocalites(form.commune ?? "", form.district ?? "", catalogue);
   const communeOptions = [...new Set([...COMMUNES.map(c => c.nom), ...(initial?.commune ? [initial.commune] : [])])];
 
   const importerLocalites = async (file: File) => {
@@ -629,7 +630,8 @@ export function ContribuableFormEnhanced({
               <p className="text-sm text-muted-foreground">
                 {!districts.length ? "Aucun quartier ou district référencé pour cette commune. Saisissez le nom du registre communal."
                   : form.district && !secteurs.length ? "Aucun secteur référencé pour ce quartier ou district. Vous pouvez le saisir s’il est connu."
-                  : "Si une localité manque, saisissez son nom tel qu’il figure dans le registre communal."}
+                  : "Les localités documentées sont proposées automatiquement. Si une localité manque, utilisez le registre communal."}
+                {source && <> <a href={source} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Consulter la source</a>.</>}
               </p>
               <details className="rounded-sm border border-border px-3">
                 <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Importer un registre de localités (CSV ou Excel)</summary>
