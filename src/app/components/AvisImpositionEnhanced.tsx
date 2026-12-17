@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { Printer, Download, X, Mail, MessageCircle, Share2, AlertTriangle } from "lucide-react";
 import { NoticeContext } from "../utils/fiscal";
 import watermarkImg from "@/imports/images.jpg";
-import logoImg from "@/imports/images__1_.jpg";
+import { PlatformLogo, SNRR_LOGO_RATIO, SNRR_LOGO_URL } from "./BrandLogo";
 
 interface Contribuable {
   id: string; nom: string; prenom: string; telephone: string; nin: string;
@@ -158,7 +158,7 @@ export function AvisImpositionEnhanced({
           <div style="background:#009460"></div>
         </div>
         <div class="header">
-          <img src="${logoImg}" alt="Blason" style="width:70px;height:70px;object-fit:contain;margin-bottom:6px;" />
+          <img src="${new URL(SNRR_LOGO_URL, window.location.href).href}" alt="SNRR — Gestion des recettes locales" style="width:185px;height:auto;object-fit:contain;margin-bottom:6px;" />
           <h1>RÉPUBLIQUE DE GUINÉE</h1>
           <p style="margin:4px 0">Travail &bull; Justice &bull; Solidarité</p>
           <h2>${htmlText(commune.toUpperCase())}</h2>
@@ -245,7 +245,10 @@ export function AvisImpositionEnhanced({
 
       // Logo
       try {
-        doc.addImage(logoImg, "JPEG", W / 2 - 12, y, 24, 24, "", "FAST");
+        const image = await fetch(SNRR_LOGO_URL);
+        if (!image.ok) throw new Error("Logo indisponible");
+        const largeur = 59;
+        doc.addImage(new Uint8Array(await image.arrayBuffer()), "PNG", (W - largeur) / 2, y, largeur, largeur / SNRR_LOGO_RATIO, "", "FAST");
       } catch { /* logo optionnel */ }
       y += 28;
 
@@ -494,7 +497,7 @@ export function AvisImpositionEnhanced({
             {/* En-tête officiel */}
             <div className="text-center border-b-2 border-[#B8860B] pb-6">
               <div className="flex justify-center mb-3">
-                <img src={logoImg} alt="Blason République de Guinée" className="w-20 h-20 object-contain" />
+                <PlatformLogo height={56} />
               </div>
               <h1 className="text-2xl font-bold text-[#1B3A6B] tracking-wide">RÉPUBLIQUE DE GUINÉE</h1>
               <p className="text-xs font-mono text-gray-500 mt-1">Travail · Justice · Solidarité</p>

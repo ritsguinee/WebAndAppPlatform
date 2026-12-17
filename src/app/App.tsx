@@ -16,7 +16,7 @@ import {
 // MapLibre imported dynamically in Cartographie component
 import { QRCodeSVG } from "qrcode.react";
 import { AvisImpositionEnhanced } from "./components/AvisImpositionEnhanced";
-import logoImg from "@/imports/images__1_.jpg";
+import { PlatformLogoMark, SNRR_MARK_URL } from "./components/BrandLogo";
 import { LoginPage } from "./components/LoginPage";
 import { ExportButton } from "./components/ExportButton";
 import { UserProfileDropdown } from "./components/UserProfileDropdown";
@@ -1023,15 +1023,6 @@ function buildCommuneConfig(communeId: string, communeName: string): CommuneConf
   };
 }
 
-// ─── FlagLogo ─────────────────────────────────────────────────────────────────
-function FlagLogo({ size = 32 }: { size?: number }) {
-  return (
-    <img src={logoImg} alt="Blason République de Guinée"
-      style={{ width: size, height: size, objectFit: "contain", filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.3))" }}
-    />
-  );
-}
-
 // ─── Données géographiques de Mamou ──────────────────────────────────────────
 // (MAMOU_CENTER is also defined earlier in the file before GUINEA_CENTERS for buildCommuneConfig)
 // Structure administrative de Mamou
@@ -1136,7 +1127,7 @@ function printSection(opts: {
     <div>
       <div class="flag-strip"><div class="flag-r"></div><div class="flag-y"></div><div class="flag-g"></div></div>
     </div>
-    <img src="${logoImg}" alt="Blason" style="width:36px;height:36px;object-fit:contain;" />
+    <img src="${new URL(SNRR_MARK_URL, window.location.href).href}" alt="SNRR" style="width:36px;height:36px;object-fit:contain;" />
     <div class="org">
       <div style="font-weight:bold;font-size:10px;color:#1B3A6B">SNRR-MAMOU</div>
       <div>Commune Urbaine de Mamou</div>
@@ -3134,7 +3125,7 @@ function Dashboard({ onNavigate, contribuables, paiements, currentUserRole, rece
         </div>
         <div className="bg-[#1B3A6B] px-5 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <FlagLogo size={36} />
+            <PlatformLogoMark size={36} />
             <div>
               <p className="text-white font-bold text-sm">{communeName}</p>
               <p className="text-white/60 text-xs font-mono">{Object.keys(spStats).length} communes & sous-préfectures</p>
@@ -7447,8 +7438,7 @@ export function TenantApp({ tenant, onExit }: { tenant?: TenantConfig | null; on
         {/* Logo */}
         <div className="px-5 pt-6 pb-5 border-b border-white/10">
           <div className="flex items-center gap-2.5 mb-1">
-            {/* Logo blason officiel */}
-            <img src={logoImg} alt="Blason République de Guinée" className="w-9 h-9 object-contain drop-shadow-lg shrink-0" />
+            <PlatformLogoMark size={36} />
             <div>
               <div className="flex items-center gap-1.5">
                 <p className="text-xs font-bold tracking-widest uppercase text-white whitespace-nowrap truncate">SNRR · {communeShortName}</p>

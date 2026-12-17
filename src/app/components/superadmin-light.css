@@ -1,0 +1,62 @@
+/* Translate the existing panel styles on light surfaces, not in the sidebar. */
+.superadmin-light {
+  color: #0f172a;
+  color-scheme: light;
+}
+
+.superadmin-light [class~="bg-[#0A1628]"] {
+  background-color: white;
+}
+
+.superadmin-light :is([class~="bg-white/3"], [class~="bg-white/4"], [class~="bg-white/5"], [class~="bg-white/6"]) {
+  background-color: #f8fafc;
+}
+
+.superadmin-light :is([class~="bg-white/8"], [class~="bg-white/10"]) {
+  background-color: #cbd5e1;
+}
+
+.superadmin-light :is([class~="border-white/4"], [class~="border-white/6"], [class~="border-white/8"], [class~="border-white/10"], [class~="border-white/12"], [class~="border-white/15"], [class~="border-white/20"]) {
+  border-color: #cbd5e1;
+}
+
+.superadmin-light [class~="text-white"] {
+  color: #0f172a;
+}
+
+.superadmin-light :is([class~="text-white/20"], [class~="text-white/25"], [class~="text-white/30"], [class~="text-white/35"], [class~="text-white/40"], [class~="text-white/45"], [class~="text-white/50"], [class~="text-white/60"], [class~="text-white/70"]) {
+  color: #334155;
+}
+
+.superadmin-light :is([class~="placeholder:text-white/25"], [class~="placeholder:text-white/30"])::placeholder {
+  color: #475569;
+}
+
+.superadmin-light :is([class~="text-[#FCD116]"], [class~="text-[#FCD116]/50"], [class~="text-[#FCD116]/60"], [class~="text-[#FCD116]/70"], [class~="hover:text-[#FCD116]"]:hover) {
+  color: #854d0e;
+}
+
+.superadmin-light :is([class~="text-[#009460]"], [class~="text-[#009460]/50"]) {
+  color: #04724d;
+}
+
+.superadmin-light :is([class~="text-[#FFB0CC]"], [class~="text-[#FFB0CC]/70"]) {
+  color: #861953;
+}
+
+.superadmin-light :is([class~="text-[#4A9FFF]"], [class~="text-[#4A9FFF]/70"]) {
+  color: #1e40af;
+}
+
+.superadmin-light [class~="hover:text-white"]:hover {
+  color: #0f172a;
+}
+
+.superadmin-light :is([class~="hover:bg-white/3"], [class~="hover:bg-white/4"], [class~="hover:bg-white/5"], [class~="hover:bg-white/6"], [class~="hover:bg-white/8"], [class~="hover:bg-white/10"]):hover {
+  background-color: #e2e8f0;
+}
+
+.superadmin-light :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #1b3a6b;
+  outline-offset: 2px;
+}

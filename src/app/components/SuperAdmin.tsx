@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { PlatformLogo, PlatformLogoMark } from "./SaasLanding";
+import React, { useState, useEffect, useRef } from "react";
+import "./superadmin-light.css";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
+import { PlatformLogo, PlatformLogoMark } from "./BrandLogo";
 import {
   LayoutDashboard, Users, CreditCard, Settings, LogOut, Building2,
   TrendingUp, AlertTriangle, CheckCircle2, Clock, Plus, Search,
@@ -15,6 +17,8 @@ import {
 type Plan = "trial" | "pro" | "enterprise";
 type Status = "active" | "trial" | "suspended" | "expired" | "pending";
 type InvoiceStatus = "paid" | "pending" | "overdue" | "cancelled";
+const PAYMENT_METHODS = { manual: "Manuel", orange: "Orange Money", visa: "Carte Visa" } as const;
+type InvoicePayment = { method: keyof typeof PAYMENT_METHODS; reference: string; date: string };
 
 type TenantType = "commune" | "prefecture";
 
@@ -51,6 +55,7 @@ interface Invoice {
   dueDate: string;
   plan: Plan;
   period: string;
+  payment?: InvoicePayment;
 }
 
 // ─── Sample data ───────────────────────────────────────────────────────────────
@@ -195,24 +200,24 @@ const STATUS_COLORS: Record<Status, { bg: string; text: string; label: string }>
   active: { bg: "#009460/15", text: "#009460", label: "Actif" },
   trial: { bg: "#FCD116/15", text: "#FCD116", label: "Essai" },
   suspended: { bg: "#CE1126/15", text: "#CE1126", label: "Suspendu" },
-  expired: { bg: "white/8", text: "rgba(255,255,255,0.4)", label: "Expiré" },
+  expired: { bg: "white/8", text: "#475569", label: "Expiré" },
   pending: { bg: "#4A6B8A/15", text: "#4A6B8A", label: "En attente" },
 };
 
 const PLAN_LABELS: Record<Plan, string> = { trial: "Essai gratuit", pro: "Pro", enterprise: "Préfecture" };
 
 const INV_COLORS: Record<InvoiceStatus, { text: string; label: string }> = {
-  paid: { text: "#009460", label: "Payée" },
-  pending: { text: "#FCD116", label: "En attente" },
+  paid: { text: "#04724d", label: "Payée" },
+  pending: { text: "#854d0e", label: "En attente" },
   overdue: { text: "#CE1126", label: "En retard" },
-  cancelled: { text: "rgba(255,255,255,0.35)", label: "Annulée" },
+  cancelled: { text: "#475569", label: "Annulée" },
 };
 
 function StatusBadge({ status }: { status: Status }) {
   const s = STATUS_COLORS[status];
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium"
-      style={{ background: `rgba(${s.text === "#009460" ? "0,148,96" : s.text === "#FCD116" ? "252,209,22" : s.text === "#CE1126" ? "206,17,38" : "74,107,138"},0.12)`, color: s.text }}>
+      style={{ background: `rgba(${s.text === "#009460" ? "0,148,96" : s.text === "#FCD116" ? "252,209,22" : s.text === "#CE1126" ? "206,17,38" : "74,107,138"},0.12)`, color: status === "trial" ? "#854d0e" : status === "active" ? "#04724d" : s.text }}>
       <span className="w-1 h-1 rounded-full" style={{ background: s.text }} />
       {s.label}
     </span>
@@ -1021,34 +1026,34 @@ function SuperAdminLogin({ onLogin }: { onLogin: () => void }) {
     }, 800);
   };
 
-  const inp = "w-full px-3.5 py-2.5 text-sm bg-white/5 border border-white/12 rounded-[3px] text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/60 font-mono transition-colors";
+  const inp = "min-h-11 w-full px-3.5 py-2.5 text-sm bg-transparent border border-slate-400 rounded-[3px] text-slate-900 placeholder:text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B3A6B] font-mono transition-colors";
 
   return (
-    <div className="min-h-screen bg-[#060E1C] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-white flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-10">
           <PlatformLogoMark size={64} />
           <div className="mt-4 text-center">
-            <h1 className="text-white text-2xl font-light mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Administration</h1>
-            <p className="text-white/35 text-[10px] font-mono uppercase tracking-[0.2em]">Accès restreint · Super Admin</p>
+            <h1 className="text-slate-900 text-2xl font-light mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Administration</h1>
+            <p className="text-slate-700 text-sm font-mono uppercase tracking-wider">Accès restreint · Super Admin</p>
           </div>
         </div>
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <label className="block text-[10px] font-mono uppercase tracking-widest text-white/45 mb-1.5">Identifiant</label>
-            <input className={inp} value={email} onChange={e => setEmail(e.target.value)} placeholder="superadmin" autoFocus autoComplete="off" />
+            <label htmlFor="sa-login" className="block text-sm font-mono text-slate-700 mb-1.5">Identifiant</label>
+            <input id="sa-login" className={inp} value={email} onChange={e => setEmail(e.target.value)} placeholder="superadmin" autoFocus autoComplete="off" />
           </div>
           <div>
-            <label className="block text-[10px] font-mono uppercase tracking-widest text-white/45 mb-1.5">Mot de passe</label>
-            <input className={inp} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" />
+            <label htmlFor="sa-password" className="block text-sm font-mono text-slate-700 mb-1.5">Mot de passe</label>
+            <input id="sa-password" className={inp} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" />
           </div>
-          {error && <p className="text-[11px] text-red-400 font-mono flex items-center gap-1.5"><AlertTriangle size={10} />{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-700 font-mono flex items-center gap-1.5"><AlertTriangle size={14} />{error}</p>}
           <button type="submit" disabled={loading}
-            className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60"
+            className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1B3A6B]"
             style={{ background: "linear-gradient(135deg, #1B3A6B 0%, #0E1F3D 100%)", color: "white" }}>
             {loading ? <><RefreshCw size={13} className="animate-spin" /> Connexion…</> : <>Accéder <ChevronRight size={13} /></>}
           </button>
-          <p className="text-center text-[9px] font-mono text-white/12">Accès restreint — PLATFORM SNRR Administration</p>
+          <p className="text-center text-sm font-mono text-slate-600">Accès restreint — PLATFORM SNRR Administration</p>
         </form>
       </div>
     </div>
@@ -1201,7 +1206,7 @@ function DashboardTab({ tenants, invoices }: { tenants: Tenant[]; invoices: Invo
 
 // ─── Clients tab ───────────────────────────────────────────────────────────────
 
-function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: React.Dispatch<React.SetStateAction<Tenant[]>> }) {
+function ClientsTab({ tenants, setTenants, onCreateInvoice }: { tenants: Tenant[]; setTenants: React.Dispatch<React.SetStateAction<Tenant[]>>; onCreateInvoice: (invoice: Invoice) => void }) {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
   const [selected, setSelected] = useState<Tenant | null>(null);
@@ -1335,7 +1340,7 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
                   <td className="px-4 py-3"><span className="text-[12px] font-mono text-white/70">{t.agents}</span></td>
                   <td className="px-4 py-3"><span className="text-[12px] font-mono text-white/70">{t.contribuables.toLocaleString("fr-FR")}</span></td>
                   <td className="px-4 py-3">
-                    <span className="text-[11px] font-mono" style={{ color: t.mrr > 0 ? "#009460" : "rgba(255,255,255,0.3)" }}>
+                    <span className="text-[11px] font-mono" style={{ color: t.mrr > 0 ? "#04724d" : "#475569" }}>
                       {t.mrr > 0 ? fmtGnf(t.mrr) : "—"}
                     </span>
                   </td>
@@ -1495,13 +1500,13 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
                       <span className="text-white/40">Client</span><span className="text-white">{selected.commune}</span>
                     </div>
                     <div className="flex justify-between text-[11px] font-mono">
-                      <span className="text-white/40">Montant</span><span className="text-[#009460] font-bold">{fmtGnf(selected.mrr || 5000000)}</span>
+                      <span className="text-white/40">Montant</span><span className="text-[#009460] font-bold">{fmtGnf(selected.mrr)}</span>
                     </div>
                     <div className="flex justify-between text-[11px] font-mono">
                       <span className="text-white/40">Période</span><span className="text-white/70">{new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</span>
                     </div>
                   </div>
-                  <p className="text-[9px] font-mono text-white/25">La facture a été enregistrée et un email a été envoyé au client.</p>
+                  <p className="text-sm text-slate-700">La facture est disponible dans Facturation pour cette session. Aucun e-mail n’a été envoyé.</p>
                   <button onClick={() => setShowInvGen(false)} className="w-full py-2.5 text-[11px] font-mono font-semibold rounded-[3px] border border-white/15 text-white hover:bg-white/6 transition-all">Fermer</button>
                 </div>
               ) : (
@@ -1510,7 +1515,7 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
                     {[
                       { l: "Client", v: selected.commune },
                       { l: "Plan", v: PLAN_LABELS[selected.plan] },
-                      { l: "Montant", v: fmtGnf(selected.mrr || 5000000) },
+                      { l: "Montant", v: fmtGnf(selected.mrr) },
                       { l: "Période", v: new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) },
                       { l: "Référence", v: invRef },
                     ].map(r => (
@@ -1519,10 +1524,21 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
                       </div>
                     ))}
                   </div>
-                  <button onClick={() => setInvGenDone(true)}
-                    className="w-full py-2.5 text-[11px] font-mono font-semibold rounded-[3px] transition-all hover:opacity-90"
+                  {selected.mrr <= 0 && <p className="text-sm text-slate-700">Ce client n’a pas d’abonnement facturable.</p>}
+                  <button disabled={selected.mrr <= 0} onClick={() => {
+                    const now = new Date();
+                    const due = new Date(now);
+                    due.setDate(due.getDate() + 15);
+                    onCreateInvoice({
+                      id: invRef, tenantId: selected.id, commune: selected.commune, amount: selected.mrr,
+                      status: "pending", plan: selected.plan, date: now.toISOString().slice(0, 10),
+                      dueDate: due.toISOString().slice(0, 10), period: now.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }),
+                    });
+                    setInvGenDone(true);
+                  }}
+                    className="w-full min-h-11 text-sm font-mono font-semibold rounded-[3px] transition-all hover:opacity-90 disabled:opacity-60"
                     style={{ background: "linear-gradient(135deg, #009460, #006640)", color: "white" }}>
-                    Confirmer et envoyer
+                    Ajouter à la facturation
                   </button>
                   <button onClick={() => setShowInvGen(false)} className="w-full py-2 text-[11px] font-mono text-white/35 hover:text-white transition-colors">Annuler</button>
                 </div>
@@ -1606,7 +1622,7 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
                     className="py-2.5 text-[11px] font-mono rounded-[3px] text-center border border-white/12 text-white/50 hover:bg-white/5 transition-all">
                     Envoyer email
                   </button>
-                  <button onClick={() => { setInvRef(`INV-${new Date().getFullYear()}-${String(Math.floor(Math.random()*900)+100)}`); setInvGenDone(false); setShowInvGen(true); }}
+                  <button onClick={() => { setInvRef(`INV-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 12).toUpperCase()}`); setInvGenDone(false); setShowInvGen(true); }}
                     className="py-2.5 text-[11px] font-mono rounded-[3px] text-center border border-white/12 text-white/50 hover:bg-white/5 transition-all">
                     Générer facture
                   </button>
@@ -1622,15 +1638,71 @@ function ClientsTab({ tenants, setTenants }: { tenants: Tenant[]; setTenants: Re
 
 // ─── Billing tab ───────────────────────────────────────────────────────────────
 
-function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenant[] }) {
+const isPayable = (invoice: Invoice) => invoice.status === "pending" || invoice.status === "overdue";
+
+function InvoicePaymentDialog({ invoice, onClose, onSave, onRestoreFocus }: {
+  invoice: Invoice; onClose: () => void; onSave: (payment: InvoicePayment) => void; onRestoreFocus: () => void;
+}) {
+  const [method, setMethod] = useState<InvoicePayment["method"]>("manual");
+  const [reference, setReference] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const field = "min-h-11 w-full rounded border border-slate-400 bg-white px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:ring-[#1B3A6B]";
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="bg-white text-slate-900 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>button]:size-11 [&>button]:top-2 [&>button]:right-2" onCloseAutoFocus={e => { e.preventDefault(); onRestoreFocus(); }}>
+        <DialogTitle className="pr-10">Payer la facture</DialogTitle>
+        <DialogDescription className="text-slate-700">{invoice.commune} · {invoice.id} · {fmtGnf(invoice.amount)}</DialogDescription>
+        <form className="space-y-4" onSubmit={e => {
+          e.preventDefault();
+          const ref = reference.trim();
+          if (!confirmed || (method !== "manual" && !ref)) return;
+          onSave({ method, reference: ref, date: new Date().toISOString() });
+        }}>
+          <p className="rounded bg-slate-100 p-3 text-sm text-slate-800">
+            {method === "manual" ? "Enregistre un règlement déjà reçu, par exemple en espèces, par chèque ou par virement."
+              : `Enregistre un règlement déjà effectué hors plateforme via ${PAYMENT_METHODS[method]}. Aucun débit n’est lancé ici.`}
+          </p>
+          <label className="block space-y-1 text-sm font-medium">
+            Mode de paiement
+            <select className={field} value={method} onChange={e => { setMethod(e.target.value as InvoicePayment["method"]); setReference(""); setConfirmed(false); }}>
+              {Object.entries(PAYMENT_METHODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            {method === "manual" ? "Référence du justificatif (facultative)" : "Référence de transaction"}
+            <input className={field} value={reference} maxLength={80} onChange={e => setReference(e.target.value)}
+              required={method !== "manual"} placeholder={method === "visa" ? "Référence du reçu, jamais le numéro de carte" : "Référence figurant sur le reçu"} />
+          </label>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="size-5 shrink-0 accent-[#1B3A6B]" />
+            Je confirme que le montant total a déjà été reçu.
+          </label>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={onClose} className="min-h-11 rounded border border-slate-300 px-4 text-sm focus-visible:ring-2 focus-visible:ring-[#1B3A6B]">Annuler</button>
+            <button type="submit" disabled={!confirmed || (method !== "manual" && !reference.trim())} className="min-h-11 rounded bg-[#1B3A6B] px-4 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-[#1B3A6B] focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-700">Enregistrer le paiement</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BillingTab({ invoices, tenants, onPay }: { invoices: Invoice[]; tenants: Tenant[]; onPay: (id: string, payment: InvoicePayment) => void }) {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<InvoiceStatus | "all">("all");
   const [viewInv, setViewInv] = useState<Invoice | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const paymentTrigger = useRef<HTMLButtonElement | null>(null);
+  const billingStatus = useRef<HTMLParagraphElement>(null);
+  const paying = invoices.find(inv => inv.id === paymentId && isPayable(inv));
 
   const exportCSV = () => {
-    const headers = ["Facture", "Commune", "Plan", "Période", "Montant GNF", "Date", "Échéance", "Statut"];
-    const rows = invoices.map(i => [i.id, i.commune, i.plan, i.period, String(i.amount), i.date, i.dueDate, INV_COLORS[i.status].label]);
-    const csv = [headers, ...rows].map(r => r.join(";")).join("\n");
+    const headers = ["Facture", "Commune", "Plan", "Période", "Montant GNF", "Date", "Échéance", "Statut", "Mode de paiement", "Référence", "Date de saisie"];
+    const rows = invoices.map(i => [i.id, i.commune, i.plan, i.period, String(i.amount), i.date, i.dueDate, INV_COLORS[i.status].label,
+      i.payment ? PAYMENT_METHODS[i.payment.method] : "", i.payment?.reference ?? "", i.payment?.date ?? ""]);
+    const csv = [headers, ...rows].map(r => r.map(v => `"${(/^\s*[=+@-]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`).join(";")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1640,7 +1712,8 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
 
   const downloadInvoice = (inv: Invoice) => {
     const txt = `PLATFORM SNRR\n${"─".repeat(40)}\nFACTURE ${inv.id}\n\nClient  : ${inv.commune}\nPlan    : ${PLAN_LABELS[inv.plan]}\nPériode : ${inv.period}\nDate    : ${inv.date}\nÉchéance: ${inv.dueDate}\nStatut  : ${INV_COLORS[inv.status].label}\n\n${"─".repeat(40)}\nMontant total : ${fmtGnf(inv.amount)}\n${"─".repeat(40)}\n\nRépublique de Guinée — Fiscalité locale\nPLATFORM SNRR · support@platform-snrr.com\n`;
-    const blob = new Blob([txt], { type: "text/plain;charset=utf-8;" });
+    const paymentNote = inv.payment ? `\nRèglement déclaré : ${PAYMENT_METHODS[inv.payment.method]}\nDate de saisie : ${new Date(inv.payment.date).toLocaleString("fr-FR")}\nRéférence : ${inv.payment.reference || "Non renseignée"}\n` : "";
+    const blob = new Blob([txt, paymentNote], { type: "text/plain;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `${inv.id}.txt`;
@@ -1659,10 +1732,13 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
 
   return (
     <div className="space-y-5">
+      <p ref={billingStatus} tabIndex={-1} role="status" className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
+        {notice || "Les règlements sont enregistrés pour cette session uniquement. Aucun débit en ligne n’est effectué."}
+      </p>
       {/* Billing KPIs */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Encaissé (juin)", value: fmtGnf(totalPaid), color: "#009460", icon: CheckCircle2 },
+          { label: "Total payé", value: fmtGnf(totalPaid), color: "#009460", icon: CheckCircle2 },
           { label: "En attente", value: fmtGnf(totalPending), color: "#FCD116", icon: Clock },
           { label: "En retard", value: fmtGnf(totalOverdue), color: "#CE1126", icon: AlertTriangle },
         ].map((k, i) => (
@@ -1679,7 +1755,7 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
       </div>
 
       {/* Toolbar */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1">
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
           <input className="w-full pl-9 pr-3.5 py-2 text-[12px] bg-white/4 border border-white/10 rounded-[3px] text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/50 font-mono"
@@ -1704,13 +1780,13 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
           <table className="w-full">
             <thead>
               <tr className="border-b border-white/6">
-                {["Facture", "Commune", "Plan", "Période", "Montant", "Date", "Échéance", "Statut", ""].map(h => (
+                {["Facture", "Commune", "Plan", "Période", "Montant", "Date", "Échéance", "Statut", "Actions"].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-[9px] font-mono uppercase tracking-widest text-white/35">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((inv, i) => {
+              {filtered.map(inv => {
                 const sc = INV_COLORS[inv.status];
                 return (
                   <tr key={inv.id} className="border-b border-white/4 last:border-0 hover:bg-white/3 transition-colors">
@@ -1726,11 +1802,16 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
                         <span className="w-1 h-1 rounded-full" style={{ background: sc.text }} />
                         {sc.label}
                       </span>
+                      {inv.payment && <p className="text-sm text-slate-700">{PAYMENT_METHODS[inv.payment.method]}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1.5">
-                        <button onClick={() => downloadInvoice(inv)} className="p-1 text-white/25 hover:text-white transition-colors" title="Télécharger"><Download size={12} /></button>
-                        <button onClick={() => setViewInv(inv)} className="p-1 text-white/25 hover:text-white transition-colors" title="Voir"><Eye size={12} /></button>
+                        {isPayable(inv) && <button onClick={e => { paymentTrigger.current = e.currentTarget; setNotice(""); setPaymentId(inv.id); }}
+                          aria-label={`Payer la facture ${inv.id} – ${inv.commune}`} className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded bg-[#1B3A6B] px-3 text-sm font-semibold text-[#ffffff]">
+                          <CreditCard size={16} aria-hidden="true" /> Payer la facture
+                        </button>}
+                        <button onClick={() => downloadInvoice(inv)} className="flex size-11 items-center justify-center text-slate-700" aria-label={`Télécharger ${inv.id}`}><Download size={16} /></button>
+                        <button onClick={() => setViewInv(inv)} className="flex size-11 items-center justify-center text-slate-700" aria-label={`Voir ${inv.id}`}><Eye size={16} /></button>
                       </div>
                     </td>
                   </tr>
@@ -1786,6 +1867,11 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
                   { l: "Date émission", v: viewInv.date },
                   { l: "Échéance", v: viewInv.dueDate },
                   { l: "Statut", v: INV_COLORS[viewInv.status].label },
+                  ...(viewInv.payment ? [
+                    { l: "Mode", v: PAYMENT_METHODS[viewInv.payment.method] },
+                    { l: "Référence", v: viewInv.payment.reference || "Non renseignée" },
+                    { l: "Date de saisie", v: new Date(viewInv.payment.date).toLocaleString("fr-FR") },
+                  ] : []),
                 ].map(r => (
                   <div key={r.l} className="flex justify-between items-center">
                     <span className="text-[10px] font-mono text-white/35">{r.l}</span>
@@ -1812,6 +1898,16 @@ function BillingTab({ invoices, tenants }: { invoices: Invoice[]; tenants: Tenan
           </div>
         </div>
       )}
+      {paying && <InvoicePaymentDialog key={paying.id} invoice={paying} onClose={() => setPaymentId(null)}
+        onRestoreFocus={() => {
+          if (paymentTrigger.current?.isConnected) paymentTrigger.current.focus();
+          else billingStatus.current?.focus();
+        }}
+        onSave={payment => {
+          onPay(paying.id, payment);
+          setNotice(`Règlement de la facture ${paying.id} (${paying.commune}) enregistré pour cette session. Aucun débit n’a été effectué.`);
+          setPaymentId(null);
+        }} />}
     </div>
   );
 }
@@ -1911,7 +2007,7 @@ export function SuperAdmin({ onExit }: { onExit: () => void }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [tab, setTab] = useState<SATab>("dashboard");
   const [tenants, setTenants] = useState<Tenant[]>(TENANTS);
-  const [invoices] = useState<Invoice[]>(INVOICES);
+  const [invoices, setInvoices] = useState<Invoice[]>(INVOICES);
   const [alerts, setAlerts] = useState(2);
   const [showNotifs, setShowNotifs] = useState(false);
   const NOTIFS = [
@@ -1933,22 +2029,22 @@ export function SuperAdmin({ onExit }: { onExit: () => void }) {
   if (!authenticated) return <SuperAdminLogin onLogin={() => setAuthenticated(true)} />;
 
   return (
-    <div className="min-h-screen bg-[#060E1C] flex">
+    <div className="min-h-screen bg-white flex flex-col sm:flex-row">
       {/* ── Sidebar ── */}
-      <aside className="w-56 shrink-0 bg-[#040B18] border-r border-white/6 flex flex-col">
+      <aside className="w-full sm:w-56 shrink-0 bg-[#0E1F3D] border-r border-white/10 flex flex-col">
         <div className="h-[3px] flex"><div className="flex-1 bg-[#CE1126]"/><div className="flex-1 bg-[#FCD116]"/><div className="flex-1 bg-[#009460]"/></div>
 
         {/* Logo */}
         <div className="px-4 py-4 border-b border-white/6">
-          <PlatformLogo height={30} />
-          <p className="text-white/25 text-[9px] font-mono mt-1.5 tracking-widest uppercase">Super Admin</p>
+          <PlatformLogo height={32} onDark />
+          <p className="text-slate-200 text-sm font-mono mt-1.5 tracking-widest uppercase">Super Admin</p>
         </div>
 
         {/* Nav */}
         <nav className="flex-1 p-3 space-y-0.5">
           {navItems.map(n => (
-            <button key={n.id} onClick={() => setTab(n.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[3px] text-[12px] font-mono transition-colors ${tab === n.id ? "bg-white/8 text-white" : "text-white/40 hover:bg-white/4 hover:text-white/70"}`}>
+            <button key={n.id} onClick={() => setTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
+              className={`min-h-11 w-full flex items-center gap-3 px-3 py-2.5 rounded-[3px] text-sm font-mono transition-colors focus-visible:ring-2 focus-visible:ring-white ${tab === n.id ? "bg-white/15 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white"}`}>
               <n.icon size={14} className="shrink-0" />
               {n.label}
               {n.id === "billing" && alerts > 0 && (
@@ -1961,44 +2057,44 @@ export function SuperAdmin({ onExit }: { onExit: () => void }) {
         {/* Footer */}
         <div className="p-3 border-t border-white/6 space-y-0.5">
           <div className="px-3 py-2">
-            <div className="flex items-center gap-1.5 text-[9px] font-mono text-white/25">
+            <div className="flex items-center gap-1.5 text-sm font-mono text-slate-200">
               <span className="w-1.5 h-1.5 rounded-full bg-[#009460] animate-pulse" />
               {tenants.filter(t=>t.tenantType==="prefecture").length} préf · {tenants.filter(t=>t.tenantType!=="prefecture").length} communes
             </div>
-            <div className="text-[9px] font-mono text-white/20 mt-0.5">MRR {fmtGnf(tenants.reduce((s,t)=>s+t.mrr,0))}</div>
+            <div className="text-sm font-mono text-slate-200 mt-0.5">MRR {fmtGnf(tenants.reduce((s,t)=>s+t.mrr,0))}</div>
           </div>
           <button onClick={onExit}
-            className="w-full flex items-center gap-2 px-3 py-2 text-[11px] font-mono text-white/30 hover:text-[#CE1126] rounded-[3px] hover:bg-[#CE1126]/8 transition-colors">
+            className="min-h-11 w-full flex items-center gap-2 px-3 py-2 text-sm font-mono text-slate-200 hover:text-white rounded-[3px] hover:bg-white/10 transition-colors focus-visible:ring-2 focus-visible:ring-white">
             <LogOut size={13} /> Quitter Super Admin
           </button>
         </div>
       </aside>
 
       {/* ── Main content ── */}
-      <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
+      <div className="superadmin-light min-w-0 flex-1 flex flex-col min-h-screen bg-white">
         {/* Header */}
-        <header className="h-14 border-b border-white/6 px-8 flex items-center justify-between shrink-0 bg-[#040B18]">
+        <header className="min-h-14 border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between shrink-0 bg-white">
           <div>
-            <h1 className="text-white text-base font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>
+            <h1 className="text-slate-900 text-lg font-semibold" style={{ fontFamily: "'Crimson Pro', serif" }}>
               {navItems.find(n => n.id === tab)?.label}
             </h1>
           </div>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <button onClick={() => { setShowNotifs(p => !p); setAlerts(0); }} className="relative p-2 text-white/30 hover:text-white transition-colors">
+              <button aria-label="Notifications" aria-expanded={showNotifs} onClick={() => { setShowNotifs(p => !p); setAlerts(0); }} className="relative flex size-11 items-center justify-center text-slate-700 hover:text-slate-950 transition-colors">
                 <Bell size={16} />
                 {alerts > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#CE1126]" />}
               </button>
               {showNotifs && (
-                <div className="absolute right-0 top-10 w-80 bg-[#0A1628] border border-white/10 rounded-[4px] shadow-2xl z-50">
+                <div className="absolute right-0 top-11 w-[min(20rem,calc(100vw-2rem))] bg-white border border-slate-200 rounded-[4px] shadow-xl z-50">
                   <div className="h-[2px] bg-[#CE1126] rounded-t-[4px]" />
                   <div className="p-3 border-b border-white/6 flex items-center justify-between">
                     <p className="text-[10px] font-mono uppercase tracking-widest text-white/40">Notifications</p>
-                    <button onClick={() => setShowNotifs(false)} className="text-white/25 hover:text-white"><X size={13} /></button>
+                    <button aria-label="Fermer les notifications" onClick={() => setShowNotifs(false)} className="flex size-11 items-center justify-center text-slate-700 hover:text-slate-950"><X size={16} /></button>
                   </div>
                   <div className="max-h-72 overflow-y-auto">
                     {NOTIFS.map((n, i) => (
-                      <div key={i} className={`flex items-start gap-3 px-4 py-3 border-b border-white/4 last:border-0 ${n.read ? "opacity-50" : ""}`}>
+                      <div key={i} className={`flex items-start gap-3 px-4 py-3 border-b border-slate-200 last:border-0 ${n.read ? "" : "bg-slate-50"}`}>
                         <n.icon size={13} style={{ color: n.color }} className="shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <p className="text-[11px] font-mono text-white/70 leading-snug">{n.text}</p>
@@ -2014,8 +2110,8 @@ export function SuperAdmin({ onExit }: { onExit: () => void }) {
                 </div>
               )}
             </div>
-            <div className="h-5 w-px bg-white/8" />
-            <div className="flex items-center gap-2 text-[11px] font-mono text-white/40">
+            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+            <div className="hidden items-center gap-2 text-sm font-mono text-slate-700 sm:flex">
               <div className="w-6 h-6 rounded-full bg-[#CE1126]/20 border border-[#CE1126]/30 flex items-center justify-center text-[10px] text-[#CE1126] font-bold">SA</div>
               Super Admin
             </div>
@@ -2023,11 +2119,13 @@ export function SuperAdmin({ onExit }: { onExit: () => void }) {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-8">
           {tab === "dashboard" && <DashboardTab tenants={tenants} invoices={invoices} />}
-          {tab === "clients" && <ClientsTab tenants={tenants} setTenants={setTenants} />}
+          {tab === "clients" && <ClientsTab tenants={tenants} setTenants={setTenants} onCreateInvoice={invoice =>
+            setInvoices(items => items.some(item => item.id === invoice.id) ? items : [invoice, ...items])} />}
           {tab === "workspaces" && <WorkspacesTab tenants={tenants} setTenants={setTenants} />}
-          {tab === "billing" && <BillingTab invoices={invoices} tenants={tenants} />}
+          {tab === "billing" && <BillingTab invoices={invoices} tenants={tenants} onPay={(id, payment) =>
+            setInvoices(items => items.map(item => item.id === id && isPayable(item) ? { ...item, status: "paid", payment } : item))} />}
           {tab === "settings" && <SettingsTab />}
         </main>
       </div>

@@ -179,34 +179,42 @@ function Field({ label, required, children, hint, htmlFor }: { label: string; re
   );
 }
 
-function LocationChoice({ label, value, options, onChange, required }: {
-  label: string; value: string; options: string[]; onChange: (value: string) => void; required?: boolean;
+function LocationChoice({ label, value, options, onChange, placeholder, emptyHint, required }: {
+  label: string; value: string; options: string[]; onChange: (value: string) => void; placeholder: string; emptyHint: string; required?: boolean;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [manual, setManual] = useState(false);
-  const custom = manual || (!!value && !options.includes(value));
-  const showInput = custom || !options.length;
-  const manualOption = "__saisie_manuelle__";
-  const controlCls = "min-h-11";
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const [manual, setManual] = useState(() => !!value && !options.includes(value));
+  const hasOptions = options.length > 0;
+  const showInput = !hasOptions || manual || (!!value && !options.includes(value));
+  const controlCls = "min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
     <Field htmlFor={showInput ? `${id}-manual` : id} label={label} required={required}>
-      {options.length > 0 && (
-        <select id={id} aria-label={showInput ? `${label} — liste` : undefined} aria-required={required && !showInput}
-          className={`${selectCls} ${controlCls}`} value={custom ? manualOption : value} onChange={e => {
-            const next = e.target.value;
-            setManual(next === manualOption);
-            onChange(next === manualOption ? "" : next);
-            if (next === manualOption) requestAnimationFrame(() => inputRef.current?.focus());
-          }}>
+      {!showInput && (
+        <select ref={selectRef} id={id} aria-required={required} className={`${selectCls} ${controlCls}`}
+          value={value} onChange={e => onChange(e.target.value)}>
           <option value="">{required ? "Sélectionner…" : "Non renseigné"}</option>
           {options.map(option => <option key={option} value={option}>{option}</option>)}
-          <option value={manualOption}>Autre — saisie manuelle</option>
         </select>
       )}
       {showInput && (
-        <input ref={inputRef} id={`${id}-manual`} aria-required={required} className={`${inputCls} ${controlCls} ${options.length ? "mt-2" : ""}`}
-          value={value} onChange={e => onChange(e.target.value)} placeholder="Saisir le nom local" />
+        <input ref={inputRef} id={`${id}-manual`} aria-required={required} aria-describedby={!hasOptions ? `${id}-hint` : undefined}
+          className={`${inputCls} ${controlCls}`} value={value} onChange={e => {
+            setManual(true);
+            onChange(e.target.value);
+          }} placeholder={placeholder} />
+      )}
+      {!hasOptions && <p id={`${id}-hint`} className="mt-2 text-sm text-muted-foreground">{emptyHint}</p>}
+      {hasOptions && (
+        <button type="button" className="mt-1 min-h-11 rounded-sm text-sm font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => {
+            if (showInput && !options.includes(value)) onChange("");
+            setManual(!showInput);
+            requestAnimationFrame(() => (showInput ? selectRef.current : inputRef.current)?.focus());
+          }}>
+          {showInput ? "Revenir à la liste" : "Saisir manuellement"}
+        </button>
       )}
     </Field>
   );
@@ -622,17 +630,16 @@ export function ContribuableFormEnhanced({
                 </select>
               </Field>
               <LocationChoice key={`district-${form.commune}`} label="District / Quartier" value={form.district ?? ""}
+                placeholder="Nom du district ou du quartier"
+                emptyHint="Aucun district ou quartier n’est listé pour cette commune. Saisissez son nom ici, sans import."
                 options={districts.map(d => d.nom)} onChange={handleDistrictChange} required />
               {!!form.district?.trim() && (
                 <LocationChoice key={`secteur-${form.commune}-${form.district}`} label="Secteur (facultatif)" value={form.secteur ?? ""}
+                  placeholder="Nom du secteur, si connu"
+                  emptyHint="Aucun secteur n’est listé. Saisissez-le si vous le connaissez, ou laissez le champ vide."
                   options={secteurs} onChange={value => setF("secteur", value)} />
               )}
-              <p className="text-sm text-muted-foreground">
-                {!districts.length ? "Aucun quartier ou district référencé pour cette commune. Saisissez le nom du registre communal."
-                  : form.district && !secteurs.length ? "Aucun secteur référencé pour ce quartier ou district. Vous pouvez le saisir s’il est connu."
-                  : "Les localités documentées sont proposées automatiquement. Si une localité manque, utilisez le registre communal."}
-                {source && <> <a href={source} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Consulter la source</a>.</>}
-              </p>
+              {source && <p className="text-sm"><a href={source} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Consulter la source des localités</a></p>}
               <details className="rounded-sm border border-border px-3">
                 <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Importer un registre de localités (CSV ou Excel)</summary>
                 <div className="space-y-2 pb-3 text-sm">

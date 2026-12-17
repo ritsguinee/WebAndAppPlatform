@@ -1,91 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useRef, useState } from "react";
+import * as LoginDialog from "@radix-ui/react-dialog";
 import {
   Users, MapPin, CreditCard, FileBarChart2, BarChart2, Globe,
-  ChevronRight, Check, Star, Menu, X, ArrowRight, Zap, Shield,
-  Clock, TrendingUp, Play, Languages, Phone, Mail,
+  ChevronRight, Check, Menu, X, ArrowRight, Zap, Shield,
+  Clock, TrendingUp, Languages, Phone, Mail,
   CheckCircle2, AlertCircle, ChevronDown,
 } from "lucide-react";
 import type { TenantConfig } from "../App";
-
-// ─── Logo Components ───────────────────────────────────────────────────────────
-
-// Pointy-top hexagon — Guinea tricolor (red/yellow/green) + white Crimson Pro "S"
-const HEX = "20,2.5 35.5,11.25 35.5,28.75 20,37.5 4.5,28.75 4.5,11.25";
-
-export function PlatformLogoMark({ size = 32 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 40 40" width={size} height={size} fill="none" aria-label="PLATFORM SNRR">
-      <defs>
-        <clipPath id="mark-hex">
-          <polygon points={HEX} />
-        </clipPath>
-      </defs>
-      {/* Tricolor — Guinea flag vertical bands mapped to horizontal zones */}
-      <rect x="0" y="0"  width="40" height="14" fill="#CE1126" clipPath="url(#mark-hex)" />
-      <rect x="0" y="13" width="40" height="14" fill="#FCD116" clipPath="url(#mark-hex)" />
-      <rect x="0" y="26" width="40" height="14" fill="#009460" clipPath="url(#mark-hex)" />
-      {/* Navy overlay — unifies colors, lets white S read */}
-      <polygon points={HEX} fill="rgba(6,14,28,0.62)" />
-      {/* "S" — serif institutional weight, centered on yellow band */}
-      <text x="20" y="28" textAnchor="middle"
-        fontSize="22" fontWeight="700"
-        fontFamily="'Crimson Pro', Georgia, 'Times New Roman', serif"
-        fill="white" letterSpacing="-0.5">
-        S
-      </text>
-      {/* Thin border */}
-      <polygon points={HEX} stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" fill="none" />
-    </svg>
-  );
-}
-
-export function PlatformLogo({ height = 36, mono = false }: { height?: number; mono?: boolean }) {
-  const scale = height / 40;
-  return (
-    <svg viewBox="0 0 198 40" height={height} width={Math.round(198 * scale)} fill="none" aria-label="PLATFORM SNRR">
-      <defs>
-        <clipPath id="logo-hex">
-          <polygon points={HEX} />
-        </clipPath>
-        <linearGradient id="logo-accent" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%"   stopColor="#CE1126" stopOpacity="0.7" />
-          <stop offset="50%"  stopColor="#FCD116" stopOpacity="0.7" />
-          <stop offset="100%" stopColor="#009460" stopOpacity="0.7" />
-        </linearGradient>
-      </defs>
-
-      {/* Badge mark */}
-      <rect x="0" y="0"  width="40" height="14" fill={mono ? "rgba(255,255,255,0.6)" : "#CE1126"} clipPath="url(#logo-hex)" />
-      <rect x="0" y="13" width="40" height="14" fill={mono ? "rgba(255,255,255,0.8)" : "#FCD116"} clipPath="url(#logo-hex)" />
-      <rect x="0" y="26" width="40" height="14" fill={mono ? "rgba(255,255,255,0.6)" : "#009460"} clipPath="url(#logo-hex)" />
-      <polygon points={HEX} fill={mono ? "rgba(255,255,255,0.10)" : "rgba(6,14,28,0.62)"} />
-      <text x="20" y="28" textAnchor="middle"
-        fontSize="22" fontWeight="700"
-        fontFamily="'Crimson Pro', Georgia, 'Times New Roman', serif"
-        fill="white" letterSpacing="-0.5">
-        S
-      </text>
-      <polygon points={HEX} stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" fill="none" />
-
-      {/* Wordmark */}
-      <text x="52" y="16"
-        fontSize="8.5" fontWeight="400" letterSpacing="3.8"
-        fontFamily="'Inter', 'Helvetica Neue', Arial, sans-serif"
-        fill={mono ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.45)"}>
-        PLATFORM
-      </text>
-      {/* Tricolor accent rule */}
-      <rect x="52" y="21" width="68" height="1" fill="url(#logo-accent)" rx="0.5" />
-      {/* SNRR */}
-      <text x="51" y="37"
-        fontSize="23" fontWeight="700" letterSpacing="0.5"
-        fontFamily="'Crimson Pro', Georgia, 'Times New Roman', serif"
-        fill="white">
-        SNRR
-      </text>
-    </svg>
-  );
-}
+import { PlatformLogo } from "./BrandLogo";
+import { LandingEcosystem, LandingHero, landingButton } from "./LandingShowcase";
 
 // ─── i18n ──────────────────────────────────────────────────────────────────────
 
@@ -397,10 +320,6 @@ const DEMO_TENANTS: TenantConfig[] = COMMUNES_GUINEE.map(c => ({
 const COUNTRIES = ["Guinée", "Sénégal", "Côte d'Ivoire", "Mali", "Burkina Faso", "Niger", "Bénin", "Togo", "Cameroun", "Madagascar", "DRC", "Other"];
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
-
-function Stars({ n }: { n: number }) {
-  return <div className="flex gap-0.5">{Array.from({ length: n }).map((_, i) => <Star key={i} size={12} fill="#FCD116" stroke="#FCD116" />)}</div>;
-}
 
 // ─── Workspace ID generator ────────────────────────────────────────────────────
 
@@ -759,6 +678,7 @@ const SUPER_ADMIN_PASSWORD = "Superadmin@snrr27";
 type LoginMethod = "email" | "google" | "microsoft" | "saml";
 
 function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; onClose: () => void; onSuccess: (tenant: TenantConfig) => void; onSuperAdmin: () => void }) {
+  const returnFocus = useRef(document.activeElement);
   const [method, setMethod] = useState<LoginMethod>("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -773,7 +693,7 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
   const [samlDomain, setSamlDomain] = useState("");
   const [samlStep, setSamlStep] = useState<"idle"|"lookup"|"redirect">("idle");
 
-  const inp = "w-full px-3.5 py-2.5 text-sm bg-[#0F1929] border border-white/12 rounded-[3px] text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/60 font-mono transition-colors";
+  const inp = "min-h-11 w-full px-3.5 py-2.5 text-sm bg-transparent border border-slate-300 rounded-[3px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/60 font-mono transition-colors";
 
   const resolveFromEmail = (e: string): TenantConfig | null => {
     const m = e.trim().toLowerCase().match(/^admin@(.+)\.gn$/);
@@ -871,27 +791,31 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
   ];
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[#0A1628] border border-white/10 rounded-[4px] w-full max-w-md shadow-2xl">
-        <div className="h-[3px] flex rounded-t-[4px] overflow-hidden">
-          <div className="flex-1 bg-[#CE1126]" /><div className="flex-1 bg-[#FCD116]" /><div className="flex-1 bg-[#009460]" />
-        </div>
+    <LoginDialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+      <LoginDialog.Portal>
+        <LoginDialog.Overlay className="fixed inset-0 z-50 bg-slate-900/25" />
+        <LoginDialog.Content onCloseAutoFocus={event => {
+          if (returnFocus.current instanceof HTMLElement && returnFocus.current.isConnected) {
+            event.preventDefault();
+            returnFocus.current.focus();
+          }
+        }} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#1B3A6B] [&_button]:min-h-11">
         <div className="p-7 space-y-5">
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-white text-xl font-light mb-0.5" style={{ fontFamily: "'Crimson Pro', serif" }}>Accès à votre workspace</h2>
-              <p className="text-white/40 text-[11px] font-mono">Choisissez votre méthode de connexion</p>
+              <LoginDialog.Title className="text-slate-900 text-xl font-light mb-0.5" style={{ fontFamily: "'Crimson Pro', serif" }}>Accès à votre workspace</LoginDialog.Title>
+              <LoginDialog.Description className="text-slate-600 text-sm">Choisissez votre méthode de connexion</LoginDialog.Description>
             </div>
-            <button onClick={onClose} className="text-white/30 hover:text-white transition-colors p-1"><X size={18} /></button>
+            <LoginDialog.Close aria-label="Fermer la connexion" className="grid min-w-11 shrink-0 place-items-center text-slate-700 hover:text-slate-900"><X size={18} /></LoginDialog.Close>
           </div>
 
           {/* Method tabs */}
-          <div className="grid grid-cols-4 gap-1 bg-white/4 border border-white/8 rounded-[3px] p-1">
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 bg-transparent border border-slate-300 rounded-[3px] p-1">
             {METHODS.map(m => (
-              <button key={m.id} onClick={() => { setMethod(m.id); setError(""); setSsoStep("idle"); setSamlStep("idle"); }}
-                className={`flex flex-col items-center gap-1 py-2 px-1 rounded-[2px] text-[9px] font-mono transition-all ${method === m.id ? "bg-[#1B3A6B] text-white shadow" : "text-white/35 hover:text-white/60"}`}>
-                <span className={method === m.id ? "text-white" : "text-white/35"}>{m.icon}</span>
+              <button key={m.id} aria-pressed={method === m.id} onClick={() => { setMethod(m.id); setError(""); setSsoStep("idle"); setSamlStep("idle"); }}
+                className={`flex flex-col items-center gap-1 py-2 px-1 rounded-[2px] text-sm font-mono transition-all ${method === m.id ? "bg-[#1B3A6B] text-white shadow" : "text-slate-600 hover:text-slate-600"}`}>
+                <span className={method === m.id ? "text-slate-900" : "text-slate-600"}>{m.icon}</span>
                 {m.label}
               </button>
             ))}
@@ -901,37 +825,37 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
           {method === "email" && (
             <form onSubmit={submit} className="space-y-3">
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-widest text-white/45 mb-1.5">Email administrateur *</label>
+                <label htmlFor="portal-login-email" className="block text-sm font-mono uppercase tracking-widest text-slate-600 mb-1.5">Email administrateur *</label>
                 <div className="flex gap-2">
-                  <input className={`${inp} flex-1`} type="email" autoComplete="username"
+                  <input id="portal-login-email" className={`${inp} min-w-0 flex-1`} type="email" autoComplete="username"
                     value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@mamou.gn" autoFocus />
                   <button type="button" onClick={() => setShowPicker(p => !p)}
-                    className="px-3 py-2.5 text-[10px] font-mono border border-white/12 rounded-[3px] text-white/40 hover:bg-white/6 hover:text-white transition-all whitespace-nowrap">
+                    className="px-3 py-2.5 text-sm font-mono border border-slate-300 rounded-[3px] text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap">
                     Sélectionner
                   </button>
                 </div>
                 {preview && (
-                  <div className="mt-1.5 flex items-center gap-2 text-[10px] font-mono text-[#009460]">
+                  <div className="mt-1.5 flex items-center gap-2 text-sm font-mono text-[#066345]">
                     <Check size={9} />
                     <strong>{preview.commune}</strong>
-                    <span className="text-[#009460]/60">· {preview.id}.platform-snrr.com</span>
+                    <span className="text-[#066345]">· {preview.id}.platform-snrr.com</span>
                   </div>
                 )}
               </div>
               {showPicker && (
-                <div className="bg-[#060E1C] border border-white/10 rounded-[3px] overflow-hidden">
-                  <div className="p-2.5 border-b border-white/6 space-y-2">
-                    <input className="w-full px-3 py-1.5 text-[11px] bg-white/5 border border-white/10 rounded-[2px] text-white placeholder:text-white/25 focus:outline-none font-mono"
+                <div className="bg-transparent border border-slate-300 rounded-[3px] overflow-hidden">
+                  <div className="p-2.5 border-b border-slate-300 space-y-2">
+                    <input aria-label="Rechercher une collectivité" className="min-h-11 w-full px-3 py-1.5 text-sm bg-transparent border border-slate-300 rounded-[2px] text-slate-900 placeholder:text-slate-500 focus:outline-none font-mono"
                       placeholder="Rechercher une commune ou préfecture…" value={search} onChange={e => setSearch(e.target.value)} />
                     {/* Type filter */}
                     <div className="flex gap-1">
                       {(["tous", "commune", "prefecture"] as const).map(t => (
                         <button key={t} type="button" onClick={() => setTypeFilter(t)}
-                          className={`text-[9px] font-mono px-2 py-0.5 rounded-full border transition-colors ${typeFilter === t
-                            ? t === "commune" ? "bg-[#009460]/30 border-[#009460]/50 text-[#009460]"
+                          className={`text-sm font-mono px-2 py-0.5 rounded-full border transition-colors ${typeFilter === t
+                            ? t === "commune" ? "bg-[#009460]/30 border-[#009460]/50 text-[#066345]"
                               : t === "prefecture" ? "bg-[#CE1126]/30 border-[#CE1126]/50 text-[#CE1126]"
-                              : "bg-white/15 border-white/20 text-white"
-                            : "border-white/8 text-white/30 hover:text-white/60"}`}>
+                              : "bg-transparent border-slate-300 text-slate-900"
+                            : "border-slate-300 text-slate-600 hover:text-slate-600"}`}>
                           {t === "tous" ? "Tous" : t === "commune" ? "Communes" : "Préfectures"}
                         </button>
                       ))}
@@ -940,7 +864,7 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                     <div className="flex flex-wrap gap-1">
                       {REGIONS_GUINEE.map(r => (
                         <button key={r} type="button" onClick={() => setRegion(r)}
-                          className={`text-[9px] font-mono px-2 py-0.5 rounded-full border transition-colors ${region === r ? "bg-[#1B3A6B]/40 border-[#1B3A6B]/50 text-white" : "border-white/8 text-white/30 hover:text-white/60"}`}>
+                          className={`text-sm font-mono px-2 py-0.5 rounded-full border transition-colors ${region === r ? "bg-[#1B3A6B] border-[#1B3A6B] text-white" : "border-slate-300 text-slate-600 hover:text-slate-600"}`}>
                           {r}
                         </button>
                       ))}
@@ -948,18 +872,18 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                   </div>
                   <div className="max-h-44 overflow-y-auto">
                     {filtered.length === 0 ? (
-                      <p className="text-center text-[11px] font-mono text-white/25 py-4">Aucun résultat</p>
+                      <p className="text-center text-sm font-mono text-slate-600 py-4">Aucun résultat</p>
                     ) : filtered.map(c => (
                       <button key={c.id} type="button" onClick={() => selectCommune(c)}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-white/5 transition-colors text-left border-b border-white/4 last:border-0">
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-slate-100 transition-colors text-left border-b border-slate-300 last:border-0">
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <span className="text-[11px] font-medium text-white/80 truncate">{c.nomOfficiel}</span>
-                          <span className="text-[9px] font-mono text-white/30">{c.region}</span>
+                          <span className="text-sm font-medium text-slate-600 truncate">{c.nomOfficiel}</span>
+                          <span className="text-sm font-mono text-slate-600">{c.region}</span>
                         </div>
-                        <span className={`shrink-0 ml-2 text-[8px] font-mono px-1.5 py-0.5 rounded-full border ${
+                        <span className={`shrink-0 ml-2 text-sm font-mono px-1.5 py-0.5 rounded-full border ${
                           c.type === "commune"
-                            ? "text-[#009460] border-[#009460]/30 bg-[#009460]/10"
-                            : "text-[#FCD116] border-[#FCD116]/30 bg-[#FCD116]/10"
+                            ? "text-[#066345] border-[#009460]/30 bg-[#009460]/10"
+                            : "text-[#795500] border-[#FCD116]/30 bg-[#FCD116]/10"
                         }`}>
                           {c.type === "commune" ? "CU" : "PREF"}
                         </span>
@@ -969,16 +893,16 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                 </div>
               )}
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-widest text-white/45 mb-1.5">Mot de passe *</label>
-                <input className={inp} type="password" autoComplete="current-password"
+                <label htmlFor="portal-login-password" className="block text-sm font-mono uppercase tracking-widest text-slate-600 mb-1.5">Mot de passe *</label>
+                <input id="portal-login-password" className={inp} type="password" autoComplete="current-password"
                   value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
               </div>
-              {error && <p className="flex items-center gap-1.5 text-[11px] text-[#FCD116] font-mono"><AlertCircle size={10} className="shrink-0" /> {error}</p>}
+              {error && <p className="flex items-center gap-1.5 text-sm text-[#795500] font-mono"><AlertCircle size={10} className="shrink-0" /> {error}</p>}
               <button type="submit" disabled={loading}
                 className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60"
                 style={{ background: "linear-gradient(135deg, #1B3A6B 0%, #0E1F3D 100%)", color: "white" }}>
                 {loading
-                  ? <><span className="animate-spin inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full" /> Connexion…</>
+                  ? <><span className="animate-spin inline-block w-3 h-3 border-2 border-slate-300 border-t-[#1B3A6B] rounded-full" /> Connexion…</>
                   : <>Accéder au workspace <ChevronRight size={14} /></>}
               </button>
             </form>
@@ -990,20 +914,20 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
               {ssoStep === "idle" && (
                 <>
                   <div className="text-center py-4 space-y-3">
-                    <div className="w-16 h-16 rounded-full bg-white/6 border border-white/10 flex items-center justify-center mx-auto">
+                    <div className="w-16 h-16 rounded-full bg-transparent border border-slate-300 flex items-center justify-center mx-auto">
                       <svg viewBox="0 0 32 32" className="w-8 h-8"><path d="M31.36 16.4c0-1.137-.102-2.229-.293-3.28H16v6.203h8.618a7.37 7.37 0 01-3.198 4.834v4.02h5.18C29.396 25.3 31.36 21.19 31.36 16.4z" fill="#4285F4"/><path d="M16 32c4.32 0 7.947-1.434 10.6-3.883l-5.18-4.02c-1.435.96-3.27 1.53-5.42 1.53-4.17 0-7.701-2.816-8.963-6.604H1.677v4.148A15.998 15.998 0 0016 32z" fill="#34A853"/><path d="M7.037 19.023A9.63 9.63 0 016.538 16c0-1.044.18-2.058.499-3.023V8.83H1.677A15.998 15.998 0 000 16c0 2.583.62 5.027 1.677 7.17l5.36-4.147z" fill="#FBBC05"/><path d="M16 6.373c2.351 0 4.462.809 6.12 2.395l4.594-4.594C23.943 1.587 20.317 0 16 0 9.759 0 4.393 3.484 1.677 8.83l5.36 4.147C8.299 9.19 11.83 6.373 16 6.373z" fill="#EA4335"/></svg>
                     </div>
-                    <p className="text-white text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>Connexion avec Google Workspace</p>
-                    <p className="text-white/35 text-[10px] font-mono">Authentification OAuth 2.0 sécurisée via votre compte Google institutionnel</p>
+                    <p className="text-slate-900 text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>Connexion avec Google Workspace</p>
+                    <p className="text-slate-600 text-sm font-mono">Authentification OAuth 2.0 sécurisée via votre compte Google institutionnel</p>
                   </div>
-                  <div className="space-y-2 px-3 py-3 bg-white/4 border border-white/8 rounded-[3px]">
-                    <p className="text-white/40 text-[9px] font-mono uppercase tracking-widest mb-2">Flux d{"'"}authentification</p>
+                  <div className="space-y-2 px-3 py-3 bg-transparent border border-slate-300 rounded-[3px]">
+                    <p className="text-slate-600 text-sm font-mono uppercase tracking-widest mb-2">Flux d{"'"}authentification</p>
                     {["Redirection vers accounts.google.com", "Sélection du compte Google organisationnel", "Consentement OAuth 2.0 + scopes", "Retour sur Platform SNRR avec token JWT"].map((s, i) => (
-                      <p key={i} className="text-white/40 text-[10px] font-mono flex items-center gap-2"><span className="text-[#4285F4] text-[9px]">{i + 1}.</span>{s}</p>
+                      <p key={i} className="text-slate-600 text-sm font-mono flex items-center gap-2"><span className="text-[#4285F4] text-sm">{i + 1}.</span>{s}</p>
                     ))}
                   </div>
                   <button onClick={() => simulateOAuth("Google")}
-                    className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2.5 transition-all border border-white/15 bg-white/6 hover:bg-white text-white hover:text-[#1A1A1A]">
+                    className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2.5 transition-all bg-[#1B3A6B] text-white hover:bg-[#142c52]">
                     <svg viewBox="0 0 18 18" className="w-4 h-4"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
                     Continuer avec Google
                   </button>
@@ -1012,8 +936,8 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
               {ssoStep === "redirect" && (
                 <div className="text-center py-10 space-y-4">
                   <div className="w-12 h-12 rounded-full border-2 border-[#4285F4]/30 border-t-[#4285F4] animate-spin mx-auto" />
-                  <p className="text-white/50 text-[12px] font-mono">Redirection vers Google…</p>
-                  <p className="text-white/25 text-[10px] font-mono">accounts.google.com/oauth/authorize</p>
+                  <p className="text-slate-600 text-sm font-mono">Redirection vers Google…</p>
+                  <p className="text-slate-600 text-sm font-mono">accounts.google.com/oauth/authorize</p>
                 </div>
               )}
               {ssoStep === "callback" && (
@@ -1021,8 +945,8 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                   <div className="w-12 h-12 rounded-full bg-[#34A853]/15 border border-[#34A853]/30 flex items-center justify-center mx-auto">
                     <CheckCircle2 size={24} className="text-[#34A853]" />
                   </div>
-                  <p className="text-white text-[13px] font-mono">Compte Google vérifié</p>
-                  <p className="text-white/30 text-[10px] font-mono">Résolution du workspace en cours…</p>
+                  <p className="text-slate-900 text-sm font-mono">Compte Google vérifié</p>
+                  <p className="text-slate-600 text-sm font-mono">Résolution du workspace en cours…</p>
                 </div>
               )}
             </div>
@@ -1034,22 +958,22 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
               {ssoStep === "idle" && (
                 <>
                   <div className="text-center py-4 space-y-3">
-                    <div className="w-16 h-16 rounded-full bg-white/6 border border-white/10 flex items-center justify-center mx-auto">
+                    <div className="w-16 h-16 rounded-full bg-transparent border border-slate-300 flex items-center justify-center mx-auto">
                       <svg viewBox="0 0 21 21" className="w-8 h-8"><rect x="0" y="0" width="10" height="10" fill="#F25022"/><rect x="11" y="0" width="10" height="10" fill="#7FBA00"/><rect x="0" y="11" width="10" height="10" fill="#00A4EF"/><rect x="11" y="11" width="10" height="10" fill="#FFB900"/></svg>
                     </div>
-                    <p className="text-white text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>Microsoft Entra ID (Azure AD)</p>
-                    <p className="text-white/35 text-[10px] font-mono">Connexion via votre compte Microsoft 365 organisationnel</p>
+                    <p className="text-slate-900 text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>Microsoft Entra ID (Azure AD)</p>
+                    <p className="text-slate-600 text-sm font-mono">Connexion via votre compte Microsoft 365 organisationnel</p>
                   </div>
-                  <div className="space-y-2 px-3 py-3 bg-white/4 border border-white/8 rounded-[3px]">
-                    <p className="text-white/40 text-[9px] font-mono uppercase tracking-widest mb-2">Protocoles supportés</p>
+                  <div className="space-y-2 px-3 py-3 bg-transparent border border-slate-300 rounded-[3px]">
+                    <p className="text-slate-600 text-sm font-mono uppercase tracking-widest mb-2">Protocoles supportés</p>
                     {["OpenID Connect (OIDC)", "OAuth 2.0 Authorization Code + PKCE", "Microsoft Graph API access", "Conditional Access & MFA supporté"].map((s, i) => (
-                      <p key={i} className="text-white/40 text-[10px] font-mono flex items-center gap-2">
+                      <p key={i} className="text-slate-600 text-sm font-mono flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#00A4EF] inline-block shrink-0" />{s}
                       </p>
                     ))}
                   </div>
                   <button onClick={() => simulateOAuth("Microsoft")}
-                    className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2.5 transition-all border border-white/15 bg-white/6 hover:bg-white text-white hover:text-[#1A1A1A]">
+                    className="w-full py-3.5 text-sm font-mono font-semibold rounded-[3px] flex items-center justify-center gap-2.5 transition-all bg-[#1B3A6B] text-white hover:bg-[#142c52]">
                     <svg viewBox="0 0 21 21" className="w-4 h-4"><rect x="0" y="0" width="10" height="10" fill="#F25022"/><rect x="11" y="0" width="10" height="10" fill="#7FBA00"/><rect x="0" y="11" width="10" height="10" fill="#00A4EF"/><rect x="11" y="11" width="10" height="10" fill="#FFB900"/></svg>
                     Continuer avec Microsoft
                   </button>
@@ -1059,15 +983,15 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                 <div className="text-center py-10 space-y-4">
                   {ssoStep === "redirect" && <>
                     <div className="w-12 h-12 rounded-full border-2 border-[#00A4EF]/30 border-t-[#00A4EF] animate-spin mx-auto" />
-                    <p className="text-white/50 text-[12px] font-mono">Redirection vers Microsoft…</p>
-                    <p className="text-white/25 text-[10px] font-mono">login.microsoftonline.com</p>
+                    <p className="text-slate-600 text-sm font-mono">Redirection vers Microsoft…</p>
+                    <p className="text-slate-600 text-sm font-mono">login.microsoftonline.com</p>
                   </>}
                   {ssoStep === "callback" && <>
                     <div className="w-12 h-12 rounded-full bg-[#00A4EF]/15 border border-[#00A4EF]/30 flex items-center justify-center mx-auto">
                       <CheckCircle2 size={24} className="text-[#00A4EF]" />
                     </div>
-                    <p className="text-white text-[13px] font-mono">Compte Microsoft vérifié</p>
-                    <p className="text-white/30 text-[10px] font-mono">Résolution du workspace en cours…</p>
+                    <p className="text-slate-900 text-sm font-mono">Compte Microsoft vérifié</p>
+                    <p className="text-slate-600 text-sm font-mono">Résolution du workspace en cours…</p>
                   </>}
                 </div>
               )}
@@ -1081,21 +1005,21 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                 <>
                   <div className="text-center py-2 space-y-1.5">
                     <div className="w-14 h-14 rounded-full bg-[#1B3A6B]/20 border border-[#1B3A6B]/30 flex items-center justify-center mx-auto">
-                      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none"><rect x="2" y="8" width="20" height="11" rx="2" stroke="white" strokeWidth="1.5" strokeOpacity="0.7"/><circle cx="8" cy="13.5" r="2" fill="white" fillOpacity="0.7"/><path d="M11 13.5h7" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeOpacity="0.7"/><path d="M8 8V6a4 4 0 018 0v2" stroke="white" strokeWidth="1.5" strokeOpacity="0.7"/></svg>
+                      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none"><rect x="2" y="8" width="20" height="11" rx="2" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.7"/><circle cx="8" cy="13.5" r="2" fill="currentColor" fillOpacity="0.7"/><path d="M11 13.5h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeOpacity="0.7"/><path d="M8 8V6a4 4 0 018 0v2" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.7"/></svg>
                     </div>
-                    <p className="text-white text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>SSO entreprise (SAML 2.0)</p>
-                    <p className="text-white/35 text-[10px] font-mono">Compatible : Okta, Auth0, Ping Identity, ADFS, Shibboleth</p>
+                    <p className="text-slate-900 text-[14px] font-light" style={{ fontFamily: "'Crimson Pro', serif" }}>SSO entreprise (SAML 2.0)</p>
+                    <p className="text-slate-600 text-sm font-mono">Compatible : Okta, Auth0, Ping Identity, ADFS, Shibboleth</p>
                   </div>
                   <form onSubmit={handleSaml} className="space-y-3">
                     <div>
-                      <label className="block text-[10px] font-mono uppercase tracking-widest text-white/45 mb-1.5">Domaine organisationnel *</label>
+                      <label className="block text-sm font-mono uppercase tracking-widest text-slate-600 mb-1.5">Domaine organisationnel *</label>
                       <div className="flex gap-2">
-                        <span className="flex items-center px-3 bg-[#0F1929] border border-white/12 border-r-0 rounded-l-[3px] text-white/30 text-sm font-mono">@</span>
-                        <input className="flex-1 px-3.5 py-2.5 text-sm bg-[#0F1929] border border-white/12 rounded-r-[3px] text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/60 font-mono transition-colors"
+                        <span className="flex items-center px-3 bg-transparent border border-slate-300 border-r-0 rounded-l-[3px] text-slate-600 text-sm font-mono">@</span>
+                        <input className="flex-1 px-3.5 py-2.5 text-sm bg-transparent border border-slate-300 rounded-r-[3px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#1B3A6B]/60 font-mono transition-colors"
                           value={samlDomain} onChange={e => setSamlDomain(e.target.value)}
                           placeholder="mairie-conakry.gn" autoFocus required />
                       </div>
-                      <p className="text-white/25 text-[9px] font-mono mt-1">Nous détecterons automatiquement votre fournisseur d{"'"}identité (IdP)</p>
+                      <p className="text-slate-600 text-sm font-mono mt-1">Nous détecterons automatiquement votre fournisseur d{"'"}identité (IdP)</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2 py-2">
                       {[
@@ -1104,9 +1028,9 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
                         { name: "Ping", color: "#0033A0" },
                         { name: "ADFS", color: "#00A4EF" },
                       ].map(idp => (
-                        <div key={idp.name} className="flex items-center gap-2 px-2.5 py-2 bg-white/3 border border-white/6 rounded-[3px]">
+                        <div key={idp.name} className="flex items-center gap-2 px-2.5 py-2 bg-transparent border border-slate-300 rounded-[3px]">
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: idp.color }} />
-                          <span className="text-white/35 text-[10px] font-mono">{idp.name}</span>
+                          <span className="text-slate-600 text-sm font-mono">{idp.name}</span>
                         </div>
                       ))}
                     </div>
@@ -1120,33 +1044,34 @@ function LoginModal({ t, onClose, onSuccess, onSuperAdmin }: { t: typeof T.fr; o
               )}
               {samlStep === "lookup" && (
                 <div className="text-center py-10 space-y-4">
-                  <div className="w-12 h-12 rounded-full border-2 border-[#1B3A6B]/30 border-t-white/60 animate-spin mx-auto" />
-                  <p className="text-white/50 text-[12px] font-mono">Recherche du fournisseur IdP…</p>
-                  <p className="text-white/25 text-[10px] font-mono">{samlDomain}</p>
+                  <div className="w-12 h-12 rounded-full border-2 border-[#1B3A6B]/30 border-t-[#1B3A6B]/60 animate-spin mx-auto" />
+                  <p className="text-slate-600 text-sm font-mono">Recherche du fournisseur IdP…</p>
+                  <p className="text-slate-600 text-sm font-mono">{samlDomain}</p>
                 </div>
               )}
               {samlStep === "redirect" && (
                 <div className="text-center py-10 space-y-3">
                   <div className="w-12 h-12 rounded-full bg-[#1B3A6B]/15 border border-[#1B3A6B]/30 flex items-center justify-center mx-auto">
-                    <CheckCircle2 size={24} className="text-[#009460]" />
+                    <CheckCircle2 size={24} className="text-[#066345]" />
                   </div>
-                  <p className="text-white text-[13px] font-mono">IdP SAML détecté</p>
-                  <p className="text-white/40 text-[11px] font-mono">Redirection vers votre fournisseur d{"'"}identité…</p>
-                  <p className="text-white/25 text-[10px] font-mono">idp.{samlDomain}/saml/sso</p>
+                  <p className="text-slate-900 text-sm font-mono">IdP SAML détecté</p>
+                  <p className="text-slate-600 text-sm font-mono">Redirection vers votre fournisseur d{"'"}identité…</p>
+                  <p className="text-slate-600 text-sm font-mono">idp.{samlDomain}/saml/sso</p>
                 </div>
               )}
             </div>
           )}
 
           {/* Footer hint */}
-          <div className="border-t border-white/6 pt-3">
-            <p className="text-[9px] font-mono text-white/18 text-center">
+          <div className="border-t border-slate-300 pt-3">
+            <p className="text-sm font-mono text-slate-600 text-center">
               {COMMUNES_GUINEE.filter(c => c.type === "commune").length} communes · {COMMUNES_GUINEE.filter(c => c.type === "prefecture").length} préfectures · TLS 1.3 · SOC 2 Type II
             </p>
           </div>
         </div>
-      </div>
-    </div>
+        </LoginDialog.Content>
+      </LoginDialog.Portal>
+    </LoginDialog.Root>
   );
 }
 
@@ -1728,7 +1653,7 @@ function PricingSection({ tr, onTrial, onPay }: { tr: typeof T.fr; onTrial: () =
   const [annual, setAnnual] = useState(false);
 
   return (
-    <section id="pricing" className="py-20 px-6">
+    <section id="pricing" className="scroll-mt-24 py-20 px-6">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
@@ -1890,46 +1815,17 @@ export function SaasLanding({ onEnterApp, onSuperAdmin }: {
   const [showContact, setShowContact] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const [payAnnual, setPayAnnual] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
   const tr = T[lang];
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const scrollTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); setMobileMenu(false); };
+  const fr = lang === "fr";
+  const links = [["features", tr.nav.features], ["ecosysteme", fr ? "Écosystème" : "Ecosystem"], ["pricing", tr.nav.pricing]];
+  const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08704e]";
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setMobileMenu(false);
+  };
 
   return (
-    <div className="min-h-screen text-[#111827] overflow-x-hidden relative"
-      style={{
-        background: `
-          radial-gradient(ellipse 90% 55% at 0% 0%, rgba(206,17,38,0.10) 0%, transparent 65%),
-          radial-gradient(ellipse 70% 45% at 100% 0%, rgba(252,209,22,0.13) 0%, transparent 60%),
-          radial-gradient(ellipse 80% 50% at 50% 100%, rgba(0,148,96,0.11) 0%, transparent 65%),
-          radial-gradient(ellipse 50% 35% at 100% 55%, rgba(0,148,96,0.06) 0%, transparent 55%),
-          radial-gradient(ellipse 45% 30% at 0% 65%, rgba(206,17,38,0.05) 0%, transparent 55%),
-          linear-gradient(160deg, #FDF8F7 0%, #FAFCF8 40%, #F6FBF7 70%, #F8FBF5 100%)
-        `
-      }}>
-      {/* Decorative blobs — pointer-events-none, z-0 */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" style={{ zIndex: 0 }}>
-        <div className="absolute -top-24 -left-24 w-[480px] h-[480px] rounded-full opacity-[0.18]"
-          style={{ background: "radial-gradient(circle, #CE1126 0%, transparent 70%)", filter: "blur(80px)" }} />
-        <div className="absolute -top-16 right-0 w-[420px] h-[380px] rounded-full opacity-[0.16]"
-          style={{ background: "radial-gradient(circle, #FCD116 0%, transparent 70%)", filter: "blur(90px)" }} />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[320px] rounded-full opacity-[0.15]"
-          style={{ background: "radial-gradient(circle, #009460 0%, transparent 70%)", filter: "blur(100px)" }} />
-        <div className="absolute top-1/2 -right-20 w-[300px] h-[300px] rounded-full opacity-[0.09]"
-          style={{ background: "radial-gradient(circle, #009460 0%, transparent 70%)", filter: "blur(70px)" }} />
-        <div className="absolute top-2/3 -left-16 w-[280px] h-[280px] rounded-full opacity-[0.07]"
-          style={{ background: "radial-gradient(circle, #CE1126 0%, transparent 70%)", filter: "blur(70px)" }} />
-      </div>
-
-      {/* All content above blobs */}
-      <div className="relative" style={{ zIndex: 1 }}>
+    <div className="relative min-h-screen bg-[#f6f7ef] text-[#142921] [&_.font-serif]:[font-family:'Crimson_Pro',Georgia,serif]">
       {/* Modals */}
       {showTrial && <TrialModal t={tr} onClose={() => setShowTrial(false)} onSuccess={(t) => { setShowTrial(false); onEnterApp(t); }} />}
       {showLogin && <LoginModal t={tr} onClose={() => setShowLogin(false)} onSuccess={(t) => { setShowLogin(false); onEnterApp(t); }} onSuperAdmin={() => { setShowLogin(false); onSuperAdmin(); }} />}
@@ -1943,396 +1839,70 @@ export function SaasLanding({ onEnterApp, onSuperAdmin }: {
         />
       )}
 
-      {/* ── NAVBAR ─────────────────────────────────────────────────────────────── */}
-      <nav className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${scrolled ? "backdrop-blur-xl border-b border-[#111827]/10 shadow-sm" : "bg-transparent"}`}
-        style={scrolled ? { background: "rgba(253,248,247,0.92)" } : undefined}>
-        {/* Flag strip */}
-        <div className="h-[2px] flex">
-          <div className="flex-1 bg-[#CE1126]" /><div className="flex-1 bg-[#FCD116]" /><div className="flex-1 bg-[#009460]" />
+      <header className="sticky top-0 z-40 border-b border-[#d6ddd2] bg-[#fbfcf7]">
+        <nav aria-label={fr ? "Navigation principale" : "Main navigation"} className="mx-auto flex min-h-[72px] max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+          <a href="#accueil" aria-label={fr ? "SNRR, accueil" : "SNRR, home"} className={`inline-flex min-h-11 items-center ${focus}`}><PlatformLogo height={37} /></a>
+          <div className="hidden items-center gap-5 lg:flex">
+            {links.map(([id, label]) => <button key={id} onClick={() => scrollTo(id)} className={`min-h-11 text-sm font-semibold text-[#25453a] hover:underline ${focus}`}>{label}</button>)}
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button onClick={() => setLang(fr ? "en" : "fr")} aria-label={fr ? "Afficher en anglais" : "Show in French"} className={`min-h-11 min-w-11 text-sm font-semibold ${focus}`}><Languages size={16} className="mr-1 inline" aria-hidden />{fr ? "EN" : "FR"}</button>
+            <button onClick={() => setShowLogin(true)} className={`hidden min-h-11 rounded-xl bg-[#1B3A6B] px-4 text-sm font-semibold text-white hover:bg-[#142c52] sm:block ${focus}`}>{tr.nav.login}</button>
+            <button onClick={() => setShowTrial(true)} className={`${landingButton} hidden lg:inline-flex`}>{tr.nav.trial}</button>
+            <button onClick={() => setMobileMenu(!mobileMenu)} aria-label={fr ? "Menu de navigation" : "Navigation menu"} aria-controls="snrr-mobile-menu" aria-expanded={mobileMenu} className={`grid min-h-11 min-w-11 place-items-center lg:hidden ${focus}`}>{mobileMenu ? <X size={21} /> : <Menu size={21} />}</button>
+          </div>
+        </nav>
+        <div id="snrr-mobile-menu" hidden={!mobileMenu} className="border-t border-[#d6ddd2] px-5 py-3 lg:hidden">
+          {links.map(([id, label]) => <button key={id} onClick={() => scrollTo(id)} className={`block min-h-11 w-full text-left text-sm font-semibold ${focus}`}>{label}</button>)}
+          <div className="flex flex-wrap gap-3">
+            <button onClick={() => { setMobileMenu(false); setShowLogin(true); }} className={`min-h-11 rounded-xl bg-[#1B3A6B] px-3 text-sm font-semibold text-white hover:bg-[#142c52] ${focus}`}>{tr.nav.login}</button>
+            <button onClick={() => { setMobileMenu(false); setShowTrial(true); }} className={landingButton}>{tr.nav.trial}</button>
+          </div>
         </div>
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center gap-6">
-          {/* Logo */}
-          <div className="shrink-0">
-            <PlatformLogo height={34} />
-          </div>
+      </header>
 
-          {/* Nav links — desktop */}
-          <div className="hidden md:flex items-center gap-6 ml-4">
-            {[["features", tr.nav.features], ["pricing", tr.nav.pricing], ["testimonials", tr.nav.testimonials]].map(([id, label]) => (
-              <button key={id} onClick={() => scrollTo(id)} className="text-[#111827]/55 text-[13px] font-mono hover:text-[#111827] transition-colors">{label}</button>
-            ))}
-          </div>
-
-          <div className="flex-1" />
-
-          {/* Lang toggle */}
-          <button onClick={() => setLang(l => l === "fr" ? "en" : "fr")}
-            className="hidden md:flex items-center gap-1.5 text-[11px] font-mono text-[#111827]/45 hover:text-[#111827]/80 transition-colors border border-[#111827]/12 px-2.5 py-1 rounded-full">
-            <Languages size={11} />
-            {lang.toUpperCase()}
-          </button>
-
-          {/* Super admin hidden trigger (triple-click logo or special combo) */}
-          <button onDoubleClick={onSuperAdmin} className="hidden md:flex items-center gap-2 text-[12px] font-mono text-[#111827]/60 hover:text-[#111827] transition-colors" onClick={() => setShowLogin(true)}>
-            {tr.nav.login}
-          </button>
-          <button onClick={() => setShowTrial(true)}
-            className="hidden md:flex items-center gap-1.5 text-[12px] font-mono font-semibold px-4 py-2 rounded-[3px] transition-all hover:opacity-90"
-            style={{ background: "linear-gradient(135deg, #CE1126 0%, #8B0A1A 100%)", color: "white" }}>
-            {tr.nav.trial} <ChevronRight size={12} />
-          </button>
-
-          {/* Mobile menu */}
-          <button className="md:hidden text-[#111827]/65 hover:text-[#111827]" onClick={() => setMobileMenu(m => !m)}>
-            {mobileMenu ? <X size={20} /> : <Menu size={20} />}
-          </button>
-        </div>
-
-        {/* Mobile menu panel */}
-        {mobileMenu && (
-          <div className="md:hidden bg-[#E0EEE1] border-b border-[#111827]/12 px-6 py-4 space-y-3">
-            {[["features", tr.nav.features], ["pricing", tr.nav.pricing], ["testimonials", tr.nav.testimonials]].map(([id, label]) => (
-              <button key={id} onClick={() => scrollTo(id)} className="block w-full text-left text-sm font-mono text-[#111827]/65 hover:text-[#111827] py-1">{label}</button>
-            ))}
-            <div className="flex gap-2 pt-2">
-              <button onClick={() => { setShowLogin(true); setMobileMenu(false); }} className="flex-1 py-2.5 text-sm font-mono border border-[#111827]/20 rounded-[3px] text-[#111827]/65">{tr.nav.login}</button>
-              <button onClick={() => { setShowTrial(true); setMobileMenu(false); }} className="flex-1 py-2.5 text-sm font-mono font-semibold rounded-[3px]" style={{ background: "#CE1126", color: "white" }}>{lang === "fr" ? "Essai gratuit" : "Free trial"}</button>
-            </div>
-          </div>
-        )}
-      </nav>
-
-      {/* ── HERO ───────────────────────────────────────────────────────────────── */}
-      <section className="relative pt-32 pb-20 px-6 overflow-hidden">
-        {/* Ambient background */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-20 left-1/4 w-[600px] h-[600px] rounded-full blur-[140px]" style={{ background: "radial-gradient(circle, rgba(0,148,96,0.12) 0%, transparent 70%)" }} />
-          <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full blur-[100px]" style={{ background: "radial-gradient(circle, rgba(206,17,38,0.07) 0%, transparent 70%)" }} />
-          <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full blur-[80px]" style={{ background: "radial-gradient(circle, rgba(27,58,107,0.08) 0%, transparent 70%)" }} />
-          <div className="absolute inset-0" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(30,60,32,0.04) 1px, transparent 0)", backgroundSize: "28px 28px" }} />
-        </div>
-
-        <div className="max-w-4xl mx-auto text-center relative">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 border border-[#B8860B]/30 bg-[#B8860B]/8 rounded-full mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#B8860B] animate-pulse" />
-            <span className="text-[#7A5A00] text-[11px] font-mono">{tr.hero.badge}</span>
-          </div>
-
-          <h1 className="text-5xl md:text-6xl lg:text-7xl font-light leading-[1.08] mb-6" style={{ fontFamily: "'Crimson Pro', serif" }}>
-            {tr.hero.h1a}<br />
-            <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #CE1126 0%, #FCD116 50%, #009460 100%)" }}>
-              {tr.hero.h1b}
-            </span>
-          </h1>
-
-          <p className="text-[#111827]/60 text-lg md:text-xl leading-relaxed max-w-2xl mx-auto mb-10 font-light">
-            {tr.hero.sub}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
-            <button onClick={() => setShowTrial(true)}
-              className="flex items-center gap-2 px-7 py-4 text-sm font-mono font-semibold rounded-[3px] transition-all hover:scale-[1.02] active:scale-[0.98]"
-              style={{ background: "linear-gradient(135deg, #CE1126 0%, #8B0A1A 100%)", color: "white" }}>
-              {tr.hero.cta1} <ChevronRight size={14} />
-            </button>
-            <button onClick={() => scrollTo("features")}
-              className="flex items-center gap-2 px-7 py-4 text-sm font-mono text-[#111827]/65 border border-[#111827]/14 rounded-[3px] hover:border-[#111827]/35 hover:text-[#111827] transition-all">
-              <Play size={12} fill="currentColor" /> {tr.hero.cta2}
-            </button>
-          </div>
-
-          {/* Social proof */}
-          <div className="flex items-center justify-center gap-3 text-[#111827]/45 text-[12px] font-mono">
-            <div className="flex -space-x-1.5">
-              {["#CE1126","#1B3A6B","#009460","#B8860B","#4A6B8A"].map((c, i) => (
-                <div key={i} className="w-6 h-6 rounded-full border-2 border-[#EBF4EC] flex items-center justify-center text-[8px] font-bold text-white" style={{ background: c }}>
-                  {String.fromCharCode(65 + i)}
-                </div>
+      <main>
+        <LandingHero fr={fr} onTrial={() => setShowTrial(true)} onExplore={() => scrollTo("features")} />
+        <LandingEcosystem fr={fr} />
+        <section id="features" className="scroll-mt-24 px-5 py-16 sm:px-8 lg:py-20">
+          <div className="mx-auto max-w-7xl">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[.15em] text-[#075338]">{fr ? "Modules SNRR" : "SNRR modules"}</p>
+            <h2 className="mb-3 font-serif text-4xl tracking-tight sm:text-5xl">{tr.features.title}</h2>
+            <p className="mb-9 max-w-2xl text-base leading-relaxed text-[#43544c]">{tr.features.sub}</p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {tr.features.items.map(({ icon: Icon, title, desc }, i) => (
+                <article key={title} className="rounded-2xl border border-[#d6ddd2] bg-white p-6">
+                  <div className="mb-5 flex items-center justify-between text-[#075338]"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#e9f2e9]"><Icon size={22} aria-hidden /></span><span className="font-mono text-sm">0{i + 1}</span></div>
+                  <h3 className="mb-2 text-lg font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-[#43544c]">{Icon === CreditCard ? (fr ? "Suivez les règlements et retrouvez les reçus associés. L’encaissement en ligne dépend de la configuration de la collectivité." : "Track payments and find their receipts. Online collection depends on the municipality’s setup.") : desc}</p>
+                </article>
               ))}
             </div>
-            {tr.hero.social} <strong className="text-[#111827]">40+</strong> {tr.hero.communes}
           </div>
-        </div>
-
-        {/* Dashboard preview */}
-        <div className="max-w-5xl mx-auto mt-16 relative">
-          <div className="bg-[#0A1628] border border-[#111827]/10 rounded-[6px] overflow-hidden shadow-2xl">
-            <div className="h-8 bg-[#060E1C] border-b border-white/6 flex items-center gap-2 px-4">
-              {["#CE1126","#FCD116","#009460"].map((c,i) => <div key={i} className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />)}
-              <span className="text-white/30 text-[10px] font-mono mx-auto">PLATFORM SNRR — Tableau de bord</span>
-            </div>
-            {/* Fake dashboard tiles */}
-            <div className="p-6 grid grid-cols-4 gap-3">
-              {[
-                { l: "Recettes 2024", v: "2.4 Mrd GNF", c: "#CE1126", up: true },
-                { l: "Contribuables", v: "14 872", c: "#1B3A6B", up: true },
-                { l: "Taux recouvrement", v: "83.4%", c: "#009460", up: true },
-                { l: "Paiements / jour", v: "47", c: "#B8860B", up: false },
-              ].map(s => (
-                <div key={s.l} className="bg-white/6 border border-white/8 rounded-[3px] p-3">
-                  <p className="text-white/40 text-[9px] font-mono uppercase tracking-wider mb-2">{s.l}</p>
-                  <p className="text-white font-mono font-bold text-base">{s.v}</p>
-                  <p className="text-[9px] font-mono mt-1 flex items-center gap-0.5" style={{ color: s.up ? "#009460" : "#CE1126" }}>
-                    {s.up ? "↑" : "↓"} {s.up ? "+12% vs 2023" : "−3 aujourd'hui"}
-                  </p>
-                </div>
-              ))}
-              {/* Fake sparklines */}
-              <div className="col-span-3 bg-white/6 border border-white/8 rounded-[3px] p-3">
-                <p className="text-white/40 text-[9px] font-mono uppercase tracking-wider mb-3">Évolution mensuelle des recettes</p>
-                <svg viewBox="0 0 400 60" className="w-full h-12">
-                  <polyline points="0,50 35,42 70,38 105,20 140,28 175,15 210,22 245,10 280,18 315,8 350,12 385,5" fill="none" stroke="#CE1126" strokeWidth="2" strokeLinecap="round" />
-                  <polyline points="0,55 35,50 70,48 105,40 140,42 175,35 210,38 245,30 280,32 315,25 350,28 385,22" fill="none" stroke="#4A9FFF" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="3 2" />
-                </svg>
-              </div>
-              <div className="bg-white/6 border border-white/8 rounded-[3px] p-3 flex flex-col gap-2">
-                <p className="text-white/40 text-[9px] font-mono uppercase tracking-wider">Statut système</p>
-                {[["API", "#009460"], ["DB", "#009460"], ["Maps", "#009460"], ["Paiements", "#FCD116"]].map(([l, c]) => (
-                  <div key={l} className="flex items-center justify-between text-[9px] font-mono">
-                    <span className="text-white/50">{l}</span>
-                    <span className="flex items-center gap-1" style={{ color: c }}><span className="w-1 h-1 rounded-full" style={{ background: c }} />OK</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+        </section>
+        <section className="bg-[#103d30] px-5 py-14 text-white sm:px-8">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="mb-7 font-serif text-4xl tracking-tight">{tr.how.title}</h2>
+            <ol className="grid gap-5 md:grid-cols-3">
+              {tr.how.steps.map(step => <li key={step.n} className="border-t border-[#789c8e] pt-4"><p className="mb-2 font-mono text-sm text-[#efcc73]">{step.n}</p><h3 className="mb-1 text-lg font-semibold">{step.t}</h3><p className="text-sm leading-relaxed text-[#d5e6dd]">{step.d}</p></li>)}
+            </ol>
           </div>
-          {/* Glow under dashboard */}
-          <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 w-3/4 h-16 blur-3xl opacity-30" style={{ background: "linear-gradient(90deg, #CE1126, #1B3A6B, #009460)" }} />
-        </div>
-      </section>
-
-      {/* ── STATS BAR ──────────────────────────────────────────────────────────── */}
-      <section className="border-y border-[#111827]/8 bg-[#111827]/3 py-8">
-        <div className="max-w-4xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6">
-          {tr.stats.map((s, i) => (
-            <div key={i} className="text-center">
-              <p className="text-3xl font-bold text-[#111827] mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>{s.v}</p>
-              <p className="text-[#111827]/55 text-[10px] font-mono uppercase tracking-widest">{s.l}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── PARTNERS ───────────────────────────────────────────────────────────── */}
-      <section className="py-14 px-6 border-y border-[#111827]/6">
-        <div className="max-w-5xl mx-auto">
-          <p className="text-center text-[10px] font-mono uppercase tracking-widest text-[#111827]/35 mb-10">Partenaires institutionnels &amp; techniques</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 items-center">
-
-            {/* MATD */}
-            <div className="flex flex-col items-center gap-3 p-5 rounded-[4px] bg-white/60 border border-[#111827]/8 hover:border-[#111827]/18 hover:shadow-sm transition-all group">
-              <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none">
-                {/* Shield shape */}
-                <path d="M40 6L12 18v22c0 16 12 28 28 34 16-6 28-18 28-34V18L40 6z" fill="#CE1126" opacity="0.08" />
-                <path d="M40 6L12 18v22c0 16 12 28 28 34 16-6 28-18 28-34V18L40 6z" stroke="#CE1126" strokeWidth="1.5" fill="none" opacity="0.4" />
-                {/* Guinea tricolor horizontal bands inside shield */}
-                <clipPath id="shield-clip">
-                  <path d="M40 10L16 21v19c0 13.5 10 23.5 24 29 14-5.5 24-15.5 24-29V21L40 10z" />
-                </clipPath>
-                <g clipPath="url(#shield-clip)">
-                  <rect x="16" y="10" width="48" height="13" fill="#CE1126" opacity="0.85" />
-                  <rect x="16" y="23" width="48" height="13" fill="#FCD116" opacity="0.85" />
-                  <rect x="16" y="36" width="48" height="33" fill="#009460" opacity="0.85" />
-                </g>
-                {/* Star */}
-                <polygon points="40,25 41.8,30.5 47.5,30.5 43,33.8 44.8,39.3 40,36 35.2,39.3 37,33.8 32.5,30.5 38.2,30.5" fill="white" opacity="0.95" />
-                {/* Text */}
-                <text x="40" y="72" textAnchor="middle" fontSize="7.5" fontWeight="700" fontFamily="monospace" fill="#CE1126" letterSpacing="1" opacity="0.9">MATD</text>
-              </svg>
-              <div className="text-center">
-                <p className="text-[11px] font-semibold text-[#111827] leading-tight">Ministère ATD</p>
-                <p className="text-[9px] font-mono text-[#111827]/40 mt-0.5 leading-snug">Administration du Territoire<br />et Décentralisation</p>
-              </div>
-            </div>
-
-            {/* ANAFIC */}
-            <div className="flex flex-col items-center gap-3 p-5 rounded-[4px] bg-white/60 border border-[#111827]/8 hover:border-[#111827]/18 hover:shadow-sm transition-all group">
-              <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none">
-                {/* Hexagonal building icon */}
-                <circle cx="40" cy="38" r="26" fill="#009460" opacity="0.09" />
-                <circle cx="40" cy="38" r="26" stroke="#009460" strokeWidth="1.5" opacity="0.35" />
-                {/* Building */}
-                <rect x="24" y="46" width="32" height="14" rx="1" fill="#009460" opacity="0.7" />
-                <path d="M22 46L40 28l18 18H22z" fill="#009460" opacity="0.85" />
-                {/* Windows */}
-                <rect x="29" y="49" width="5" height="5" rx="0.5" fill="white" opacity="0.8" />
-                <rect x="37.5" y="49" width="5" height="5" rx="0.5" fill="white" opacity="0.8" />
-                <rect x="46" y="49" width="5" height="5" rx="0.5" fill="white" opacity="0.8" />
-                {/* Coins/money below */}
-                <ellipse cx="40" cy="62" rx="7" ry="2" fill="#FCD116" opacity="0.7" />
-                <text x="40" y="74" textAnchor="middle" fontSize="7" fontWeight="700" fontFamily="monospace" fill="#009460" letterSpacing="0.5" opacity="0.9">ANAFIC</text>
-              </svg>
-              <div className="text-center">
-                <p className="text-[11px] font-semibold text-[#111827] leading-tight">ANAFIC</p>
-                <p className="text-[9px] font-mono text-[#111827]/40 mt-0.5 leading-snug">Agence Nationale de<br />Financement des Collectivités</p>
-              </div>
-            </div>
-
-            {/* BAD — Banque Africaine de Développement */}
-            <div className="flex flex-col items-center gap-3 p-5 rounded-[4px] bg-white/60 border border-[#111827]/8 hover:border-[#111827]/18 hover:shadow-sm transition-all group">
-              <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none">
-                {/* AfDB arc */}
-                <path d="M14 52 A28 28 0 0 1 66 52" stroke="#006B3C" strokeWidth="3.5" strokeLinecap="round" opacity="0.9" />
-                <path d="M20 44 A22 22 0 0 1 60 44" stroke="#006B3C" strokeWidth="2.5" strokeLinecap="round" opacity="0.55" />
-                <path d="M26 37 A16 16 0 0 1 54 37" stroke="#006B3C" strokeWidth="1.5" strokeLinecap="round" opacity="0.3" />
-                {/* B letter stylized */}
-                <text x="40" y="55" textAnchor="middle" fontSize="20" fontWeight="900" fontFamily="Georgia, serif" fill="#006B3C" opacity="0.9">BAD</text>
-                {/* Stars */}
-                {[0,1,2,3,4].map(i => (
-                  <circle key={i} cx={16 + i * 12} cy="62" r="2" fill="#FCD116" opacity="0.85" />
-                ))}
-                <text x="40" y="76" textAnchor="middle" fontSize="5.5" fontWeight="600" fontFamily="monospace" fill="#006B3C" letterSpacing="0.3" opacity="0.7">BANQUE AFRICAINE DE DÉVELOPPEMENT</text>
-              </svg>
-              <div className="text-center">
-                <p className="text-[11px] font-semibold text-[#111827] leading-tight">BAD / AfDB</p>
-                <p className="text-[9px] font-mono text-[#111827]/40 mt-0.5 leading-snug">Banque Africaine<br />de Développement</p>
-              </div>
-            </div>
-
-            {/* Orange Guinée */}
-            <div className="flex flex-col items-center gap-3 p-5 rounded-[4px] bg-white/60 border border-[#111827]/8 hover:border-[#111827]/18 hover:shadow-sm transition-all group">
-              <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none">
-                {/* Orange circle — brand mark */}
-                <circle cx="40" cy="36" r="24" fill="#FF6600" />
-                <circle cx="40" cy="36" r="17" fill="white" />
-                <circle cx="40" cy="36" r="11" fill="#FF6600" />
-                {/* Signal waves */}
-                <path d="M26 20 A20 20 0 0 1 54 20" stroke="#FF6600" strokeWidth="2" strokeLinecap="round" opacity="0.3" fill="none" />
-                <path d="M22 16 A25 25 0 0 1 58 16" stroke="#FF6600" strokeWidth="1.5" strokeLinecap="round" opacity="0.15" fill="none" />
-                {/* Text */}
-                <text x="40" y="70" textAnchor="middle" fontSize="9" fontWeight="800" fontFamily="Arial, sans-serif" fill="#FF6600" letterSpacing="-0.3">orange</text>
-                <text x="40" y="79" textAnchor="middle" fontSize="6" fontWeight="600" fontFamily="monospace" fill="#111827" opacity="0.45" letterSpacing="0.5">GUINÉE</text>
-              </svg>
-              <div className="text-center">
-                <p className="text-[11px] font-semibold text-[#111827] leading-tight">Orange Guinée</p>
-                <p className="text-[9px] font-mono text-[#111827]/40 mt-0.5 leading-snug">Partenaire Mobile Money<br />&amp; Infrastructure</p>
-              </div>
-            </div>
-
+        </section>
+        <PricingSection tr={tr} onTrial={() => setShowTrial(true)} onPay={ann => { setPayAnnual(ann); setShowPayment(true); }} />
+        <section className="border-t border-[#d6ddd2] bg-[#eaf1e7] px-5 py-12 sm:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6">
+            <h2 className="font-serif text-4xl tracking-tight">{fr ? "Un espace pour votre collectivité." : "A workspace for your municipality."}</h2>
+            <button className={landingButton} onClick={() => setShowContact(true)}>{tr.nav.contact} <ArrowRight size={16} aria-hidden /></button>
           </div>
-        </div>
-      </section>
-
-      {/* ── FEATURES ───────────────────────────────────────────────────────────── */}
-      <section id="features" className="py-20 px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-14">
-            <p className="text-[#7A5A00] text-[10px] font-mono uppercase tracking-widest mb-3">Modules</p>
-            <h2 className="text-4xl font-light text-[#111827] mb-4" style={{ fontFamily: "'Crimson Pro', serif" }}>{tr.features.title}</h2>
-            <p className="text-[#111827]/58 text-base max-w-xl mx-auto font-light">{tr.features.sub}</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {tr.features.items.map((f, i) => (
-              <div key={i} className="bg-white/70 border border-[#111827]/8 rounded-[4px] p-6 hover:bg-white/80 hover:border-[#111827]/14 transition-all group">
-                <div className="w-10 h-10 rounded-[3px] flex items-center justify-center mb-4" style={{ background: `${f.color}18`, border: `1px solid ${f.color}30` }}>
-                  <f.icon size={18} style={{ color: f.color }} />
-                </div>
-                <h3 className="text-[#111827] text-sm font-semibold mb-2">{f.title}</h3>
-                <p className="text-[#111827]/55 text-[12px] font-mono leading-relaxed">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── HOW IT WORKS ───────────────────────────────────────────────────────── */}
-      <section className="py-16 px-6 border-y border-[#111827]/8 bg-[#111827]/3">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
-            <p className="text-[#009460] text-[10px] font-mono uppercase tracking-widest mb-3">Processus</p>
-            <h2 className="text-4xl font-light text-[#111827]" style={{ fontFamily: "'Crimson Pro', serif" }}>{tr.how.title}</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {tr.how.steps.map((s, i) => (
-              <div key={i} className="relative">
-                {i < 2 && <div className="hidden md:block absolute top-5 left-[calc(50%+2rem)] right-0 h-[1px] bg-[#111827]/10" />}
-                <div className="text-center">
-                  <div className="w-10 h-10 rounded-full border border-[#111827]/14 bg-white/75 flex items-center justify-center mx-auto mb-4">
-                    <span className="text-[#7A5A00] text-[11px] font-mono font-bold">{s.n}</span>
-                  </div>
-                  <h3 className="text-[#111827] font-medium mb-2">{s.t}</h3>
-                  <p className="text-[#111827]/55 text-[12px] font-mono leading-relaxed">{s.d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── PRICING ────────────────────────────────────────────────────────────── */}
-      <PricingSection tr={tr} onTrial={() => setShowTrial(true)} onPay={(ann) => { setPayAnnual(ann); setShowPayment(true); }} />
-
-      {/* ── TESTIMONIALS ───────────────────────────────────────────────────────── */}
-      <section id="testimonials" className="py-20 px-6 border-y border-[#111827]/8 bg-[#111827]/3">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <p className="text-[#B8860B] text-[10px] font-mono uppercase tracking-widest mb-3">Témoignages</p>
-            <h2 className="text-4xl font-light text-[#111827]" style={{ fontFamily: "'Crimson Pro', serif" }}>{tr.testimonials.title}</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {tr.testimonials.items.map((t, i) => (
-              <div key={i} className="bg-white/70 border border-[#111827]/8 rounded-[4px] p-6">
-                <Stars n={t.rating} />
-                <p className="text-[#111827]/70 text-[13px] font-light leading-relaxed mt-4 mb-5 italic">{"\"" + t.text + "\""}</p>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
-                    style={{ background: ["#CE1126","#1B3A6B","#009460"][i] }}>
-                    {t.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="text-[#111827] text-[12px] font-semibold">{t.name}</p>
-                    <p className="text-[#111827]/50 text-[10px] font-mono">{t.role}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── CTA ────────────────────────────────────────────────────────────────── */}
-      <section className="py-20 px-6">
-        <div className="max-w-2xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 border border-[#009460]/25 bg-[#009460]/8 rounded-full mb-6">
-            <TrendingUp size={11} className="text-[#009460]" />
-            <span className="text-[#009460] text-[10px] font-mono">+156% de recouvrement moyen en 12 mois</span>
-          </div>
-          <h2 className="text-4xl md:text-5xl font-light text-[#111827] mb-4" style={{ fontFamily: "'Crimson Pro', serif" }}>{tr.cta.title}</h2>
-          <p className="text-[#111827]/58 text-base mb-8 font-light">{tr.cta.sub}</p>
-          <button onClick={() => setShowTrial(true)}
-            className="inline-flex items-center gap-2 px-8 py-4 text-sm font-mono font-semibold rounded-[3px] transition-all hover:scale-[1.02] active:scale-[0.98]"
-            style={{ background: "linear-gradient(135deg, #CE1126 0%, #8B0A1A 100%)", color: "white" }}>
-            {tr.cta.btn} <ArrowRight size={14} />
-          </button>
-        </div>
-      </section>
-
-      {/* ── FOOTER ─────────────────────────────────────────────────────────────── */}
-      <footer className="border-t border-[#111827]/8 py-10 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div>
-            <div className="mb-2">
-              <PlatformLogo height={30} />
-            </div>
-            <p className="text-[#111827]/40 text-[11px] font-mono">{tr.footer.tagline}</p>
-          </div>
-          <div className="flex flex-wrap gap-5">
-            {tr.footer.links.map(l => <a key={l} href="#" className="text-[#111827]/40 text-[11px] font-mono hover:text-[#111827]/60 transition-colors">{l}</a>)}
-            <button onDoubleClick={onSuperAdmin} className="text-[#111827]/20 text-[10px] font-mono hover:text-[#111827]/35 transition-colors">Admin</button>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#111827]/35">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#009460] animate-pulse" />
-              Système opérationnel
-            </div>
-          </div>
-        </div>
-        <div className="max-w-6xl mx-auto mt-6 pt-6 border-t border-white/5 text-center text-[#111827]/28 text-[10px] font-mono">
-          © {new Date().getFullYear()} {tr.footer.copy}
+        </section>
+      </main>
+      <footer className="border-t border-[#d6ddd2] bg-white px-5 py-7 text-sm sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
+          <PlatformLogo height={34} />
+          <p className="text-[#43544c]">© {new Date().getFullYear()} SNRR</p>
+          <button className={`min-h-11 px-2 font-semibold text-[#25453a] ${focus}`} onClick={onSuperAdmin}>Super Admin</button>
         </div>
       </footer>
-      </div>{/* /relative content wrapper */}
     </div>
   );
 }

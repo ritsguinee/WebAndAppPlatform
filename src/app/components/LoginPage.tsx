@@ -4,8 +4,7 @@ import {
   CheckCircle2, TrendingUp, Users, CreditCard, MapPin, Activity,
   ArrowUpRight, Clock, Zap, Shield,
 } from "lucide-react";
-import watermarkImg from "@/imports/images.jpg";
-import logoImg from "@/imports/images__1_.jpg";
+import { PlatformLogoMark } from "./BrandLogo";
 
 interface Utilisateur {
   id: string; nom: string; prenom: string; role: string; email: string;
@@ -93,18 +92,18 @@ function ActivityDot({ type }: { type: string }) {
 
 // ── Field helper ───────────────────────────────────────────────────────────────
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({ id, label, required, children }: { id: string; label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-[11px] font-mono uppercase tracking-widest text-white/50 mb-1.5">
-        {label}{required && <span className="text-[#FCD116] ml-0.5">*</span>}
+      <label htmlFor={id} className="block text-sm font-mono uppercase tracking-widest text-slate-700 mb-1.5">
+        {label}{required && <span className="text-[#1B3A6B] ml-0.5">*</span>}
       </label>
       {children}
     </div>
   );
 }
 
-const inputCls = "w-full px-3 py-2.5 text-base sm:text-sm bg-white/8 border border-white/15 rounded-[3px] font-mono focus:outline-none focus:ring-1 focus:ring-[#FCD116]/50 focus:border-[#FCD116]/40 text-white placeholder:text-white/30 transition-colors";
+const inputCls = "min-h-11 w-full px-3 py-2.5 text-base sm:text-sm bg-transparent border border-slate-400 rounded-[3px] font-mono focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B3A6B] text-slate-900 placeholder:text-slate-500 transition-colors";
 
 // ── Main component ─────────────────────────────────────────────────────────────
 
@@ -239,13 +238,7 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
     <div className="min-h-screen flex flex-col lg:flex-row overflow-hidden">
 
       {/* ════ LEFT PANEL — Login form ════════════════════════════════════════════ */}
-      <div className="w-full lg:w-[42%] flex flex-col relative bg-[#080F1E] min-h-screen lg:min-h-0">
-
-        {/* Watermark */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
-          <img src={watermarkImg} alt="" aria-hidden="true" className="w-4/5 max-w-xs object-contain"
-            style={{ opacity: 0.04, mixBlendMode: "luminosity", filter: "grayscale(100%) invert(1)" }} />
-        </div>
+      <div className="w-full lg:w-[42%] flex flex-col relative bg-white text-slate-900 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#1B3A6B] min-h-screen lg:min-h-0">
 
         {/* Guinea flag strip */}
         <div className="h-[3px] flex shrink-0">
@@ -257,15 +250,15 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
         <div className="flex-1 flex flex-col px-8 py-7 sm:px-12 sm:py-9 lg:px-14 lg:py-10">
 
           {/* Header */}
-          <div className="flex items-center gap-3 mb-10">
-            <img src={logoImg} alt="Blason" className="w-12 h-12 object-contain drop-shadow-lg shrink-0" />
+          <div className="flex flex-wrap items-center gap-3 mb-10">
+            <PlatformLogoMark size={48} />
             <div>
-              <p className="text-white font-semibold text-[15px] leading-tight tracking-tight" style={{ fontFamily: "'Crimson Pro', serif" }}>
+              <p className="text-slate-700 font-semibold text-[15px] leading-tight tracking-tight" style={{ fontFamily: "'Crimson Pro', serif" }}>
                 {communeName}
               </p>
-              <p className="text-[#FCD116] text-[9px] font-mono uppercase tracking-[0.22em] opacity-80">PLATFORM SNRR · SIMANDOU 2040</p>
+              <p className="text-[#1B3A6B] text-sm font-mono uppercase tracking-[0.22em] opacity-80">PLATFORM SNRR · SIMANDOU 2040</p>
             </div>
-            <div className={`ml-auto flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1 rounded-full border shrink-0 ${isOnline ? "border-[#009460]/30 text-[#009460] bg-[#009460]/10" : "border-red-500/30 text-red-400 bg-red-500/10"}`}>
+            <div className={`ml-auto flex items-center gap-1.5 text-sm font-mono px-2.5 py-1 rounded-full border shrink-0 ${isOnline ? "border-[#009460]/30 text-[#066345] bg-[#009460]/10" : "border-red-500/30 text-red-700 bg-red-500/10"}`}>
               {isOnline ? <Wifi size={9} /> : <WifiOff size={9} />}
               <span>{isOnline ? "En ligne" : "Hors ligne"}</span>
             </div>
@@ -278,42 +271,42 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
               /* ── Reset password ── */
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-white text-3xl font-light mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Récupération</h2>
-                  <p className="text-white/35 text-[11px] font-mono uppercase tracking-widest">Réinitialisation du mot de passe</p>
+                  <h2 className="text-slate-700 text-3xl font-light mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Récupération</h2>
+                  <p className="text-slate-700 text-sm font-mono uppercase tracking-widest">Réinitialisation du mot de passe</p>
                 </div>
                 {resetSuccess ? (
                   <div className="space-y-4">
                     <div className="flex items-start gap-3 p-4 bg-[#009460]/10 border border-[#009460]/25 rounded-[3px]">
-                      <CheckCircle2 size={15} className="text-[#009460] shrink-0 mt-0.5" />
+                      <CheckCircle2 size={15} className="text-[#066345] shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-medium text-white mb-0.5">Email envoyé</p>
-                        <p className="text-[11px] text-white/50 font-mono">Lien envoyé à <strong className="text-white">{resetEmail}</strong></p>
+                        <p className="text-sm font-medium text-slate-700 mb-0.5">Email envoyé</p>
+                        <p className="text-sm text-slate-700 font-mono">Lien envoyé à <strong className="text-slate-700">{resetEmail}</strong></p>
                       </div>
                     </div>
                     <button onClick={() => { setShowReset(false); setResetSuccess(false); setResetEmail(""); }}
-                      className="w-full py-3.5 text-sm font-mono bg-[#009460] text-white rounded-[3px] hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+                      className="w-full py-3.5 text-sm font-mono bg-[#1B3A6B] text-white rounded-[3px] hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
                       Retour à la connexion <ChevronRight size={14} />
                     </button>
                   </div>
                 ) : (
                   <form onSubmit={handleReset} className="space-y-5">
-                    <p className="text-[11px] text-white/40 font-mono leading-relaxed">
+                    <p className="text-sm text-slate-700 font-mono leading-relaxed">
                       Entrez votre email professionnel pour recevoir un lien de réinitialisation.
                     </p>
-                    <Field label="Adresse email" required>
+                    <Field id="commune-reset-email" label="Adresse email" required>
                       <div className="relative">
-                        <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
-                        <input type="email" inputMode="email" className={`${inputCls} pl-9`} value={resetEmail}
+                        <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700" />
+                        <input id="commune-reset-email" type="email" inputMode="email" className={`${inputCls} pl-9`} value={resetEmail}
                           onChange={e => setResetEmail(e.target.value)} placeholder={`votre.email@${communeDomain}`} autoFocus />
                       </div>
                     </Field>
-                    {error && <p className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/25 rounded-[3px] text-[11px] text-red-400 font-mono"><AlertTriangle size={11} className="shrink-0 mt-0.5" /> {error}</p>}
+                    {error && <p className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/25 rounded-[3px] text-sm text-red-700 font-mono"><AlertTriangle size={11} className="shrink-0 mt-0.5" /> {error}</p>}
                     <button type="submit" disabled={loading}
-                      className="w-full py-3.5 text-sm font-mono bg-[#009460] text-white rounded-[3px] hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 transition-opacity">
+                      className="w-full py-3.5 text-sm font-mono bg-[#1B3A6B] text-white rounded-[3px] hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 transition-opacity">
                       {loading ? <><RefreshCw size={13} className="animate-spin" /> Envoi…</> : <>Envoyer le lien <ChevronRight size={13} /></>}
                     </button>
                     <button type="button" onClick={() => { setShowReset(false); setError(""); setResetEmail(""); }}
-                      className="w-full text-center py-2 text-[11px] font-mono text-white/30 hover:text-white/60 transition-colors">
+                      className="w-full text-center py-2 text-sm font-mono text-slate-700 hover:text-slate-700 transition-colors">
                       ← Retour à la connexion
                     </button>
                   </form>
@@ -323,12 +316,12 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
               /* ── Login form ── */
               <div className="space-y-7">
                 <div>
-                  <h2 className="text-white text-4xl font-light leading-none mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Connexion</h2>
-                  <p className="text-white/35 text-[11px] font-mono uppercase tracking-widest">Espace de travail · {communeName}</p>
+                  <h2 className="text-slate-700 text-4xl font-light leading-none mb-1" style={{ fontFamily: "'Crimson Pro', serif" }}>Connexion</h2>
+                  <p className="text-slate-700 text-sm font-mono uppercase tracking-widest">Espace de travail · {communeName}</p>
                 </div>
 
                 {/* Credential hint badge */}
-                <div className="flex items-center gap-2 px-3 py-2 rounded-sm bg-[#B8860B]/15 border border-[#B8860B]/25 text-[10px] font-mono text-[#E8A820]">
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-sm bg-[#B8860B]/15 border border-[#B8860B]/25 text-sm font-mono text-[#785000]">
                   <span className="opacity-60">Accès admin :</span>
                   <span>admin@{communeDomain}</span>
                   <span className="opacity-40">·</span>
@@ -336,56 +329,56 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <Field label="Identifiant ou email" required>
+                  <Field id="commune-login-email" label="Identifiant ou email" required>
                     <div className="relative">
-                      <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
+                      <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700" />
                       <input
-                        type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                        id="commune-login-email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                         className={`${inputCls} pl-9`} value={email} onChange={e => setEmail(e.target.value)}
                         placeholder={`admin@${communeDomain}`} autoComplete="username"
                       />
                     </div>
                   </Field>
 
-                  <Field label="Mot de passe" required>
+                  <Field id="commune-login-password" label="Mot de passe" required>
                     <div className="relative">
-                      <Lock size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
+                      <Lock size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700" />
                       <input
-                        type="password" className={`${inputCls} pl-9`} value={password}
+                        id="commune-login-password" type="password" className={`${inputCls} pl-9`} value={password}
                         onChange={e => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password"
                       />
                     </div>
                   </Field>
 
                   {error && (
-                    <p className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/25 rounded-[3px] text-[11px] text-red-400 font-mono">
+                    <p className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/25 rounded-[3px] text-sm text-red-700 font-mono">
                       <AlertTriangle size={11} className="shrink-0 mt-0.5" /> {error}
                     </p>
                   )}
 
                   <button type="submit" disabled={loading}
                     className="w-full py-4 sm:py-3.5 text-sm font-mono rounded-[3px] transition-all flex items-center justify-center gap-2 font-semibold active:scale-[0.98] touch-manipulation mt-1"
-                    style={{ background: loading ? "#5C0810" : "linear-gradient(135deg, #CE1126 0%, #8B0A1A 100%)", color: "white" }}>
+                    style={{ background: "#1B3A6B", color: "white" }}>
                     {loading ? <><RefreshCw size={14} className="animate-spin" /> Vérification…</> : <>Se connecter <ChevronRight size={14} /></>}
                   </button>
 
-                  <p className="text-center text-[11px] font-mono text-white/30">
+                  <p className="text-center text-sm font-mono text-slate-700">
                     Mot de passe oublié ?{" "}
                     <button type="button" onClick={() => { setShowReset(true); setError(""); }}
-                      className="text-[#FCD116] hover:underline font-medium px-1 -mx-1 py-1">
+                      className="text-[#1B3A6B] hover:underline font-medium px-1 -mx-1 py-1">
                       Cliquez ici
                     </button>
                   </p>
                 </form>
 
                 {/* Security badges */}
-                <div className="flex items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   {[
                     { icon: Shield, label: "Chiffrement SSL" },
                     { icon: Lock, label: "Auth 2 facteurs" },
                     { icon: Activity, label: "Audit en continu" },
                   ].map(b => (
-                    <div key={b.label} className="flex items-center gap-1 text-[9px] font-mono text-white/25 uppercase tracking-wide">
+                    <div key={b.label} className="flex items-center gap-1 text-sm font-mono text-slate-700 uppercase tracking-wide">
                       <b.icon size={9} />
                       <span>{b.label}</span>
                     </div>
@@ -396,9 +389,9 @@ export function LoginPage({ onLogin, utilisateurs: utilisateursProp, commune, co
           </div>
 
           {/* Footer */}
-          <p className="text-white/15 text-[10px] font-mono mt-8 text-center lg:text-left">
+          <p className="text-slate-700 text-sm font-mono mt-8 text-center lg:text-left">
             © {new Date().getFullYear()} République de Guinée · Commune Urbaine de Mamou · v1.0
-            <span className="ml-2 text-[10px]">Démo: admin / snrr2024</span>
+            <span className="ml-2 text-sm">Démo: admin / snrr2024</span>
           </p>
         </div>
       </div>
